@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sesiones — DevPulse</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-light-surface flex flex-col relative pb-[140px]">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant px-page-x py-md flex items-center justify-between">
+      <div class="flex items-center gap-sm">
+        <div class="w-8 h-8 rounded-md bg-light-primary flex items-center justify-center text-light-on-primary">
+          <span class="material-symbols-outlined text-[18px]">bolt</span>
+        </div>
+        <h1 class="font-headline text-headline-lg-mobile text-light-on-surface" data-design-text-token="headline-lg-mobile">DevPulse</h1>
+      </div>
+      <div class="flex items-center gap-sm">
+        <img src="../../images/avatar_mateo.jpg" alt="Avatar de @mateo en GitHub" class="w-8 h-8 rounded-full object-cover border border-light-outline-variant">
+        <button
+          data-component-id="button-icon"
+          data-component-type="button"
+          data-component-variant="icon"
+          type="button"
+          aria-label="Ajustes"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change"
+        >
+          <span class="material-symbols-outlined text-[18px]">settings</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Horizontal Filters -->
+    <section aria-label="Filtros de sesiones" class="px-page-x pt-md pb-sm">
+      <div class="flex items-center gap-sm overflow-x-auto no-scrollbar pb-xs">
+        <button type="button" class="shrink-0 px-md py-xs rounded-full bg-light-inverse-surface text-light-inverse-on-surface font-label text-label-md">
+          <span data-design-text-token="label-md">Todas</span>
+        </button>
+        <button type="button" class="shrink-0 px-md py-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-muted font-label text-label-md">
+          <span data-design-text-token="label-md">En curso</span>
+        </button>
+        <button type="button" class="shrink-0 px-md py-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-muted font-label text-label-md">
+          <span data-design-text-token="label-md">Revisar</span>
+        </button>
+        <button type="button" class="shrink-0 px-md py-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-muted font-label text-label-md">
+          <span data-design-text-token="label-md">Error</span>
+        </button>
+        <button type="button" class="shrink-0 px-md py-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-muted font-label text-label-md">
+          <span data-design-text-token="label-md">PR abierto</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Sessions Feed -->
+    <main class="px-page-x flex flex-col gap-md">
+
+      <!-- Card 1: Error -->
+      <a
+        href="#sesion-biometric"
+        data-component-id="card-interactive"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-lg flex flex-col gap-sm hover:border-light-primary transition-colors duration-state-change ease-state-change"
+      >
+        <header class="flex items-start justify-between gap-sm">
+          <div class="flex flex-col gap-xs min-w-0">
+            <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">mateo/simap-api</span>
+            <div class="flex items-center gap-xs text-light-on-surface-muted">
+              <span class="material-symbols-outlined text-[14px]">call_split</span>
+              <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">feat/auth-biometric</span>
+            </div>
+          </div>
+          <span
+            data-component-id="badge-error"
+            data-component-type="badge"
+            data-component-variant="error"
+            role="status"
+            class="shrink-0 inline-flex items-center px-sm py-xs rounded-full bg-light-error-container text-light-on-error-container font-label text-label-sm"
+          >
+            <span data-design-text-token="label-sm">Error</span>
+          </span>
+        </header>
+        <p class="font-body text-body-sm text-light-on-surface-muted text-pretty" data-design-text-token="body-sm">
+          Validación de refresh token biométrico en endpoints de sesión móvil.
+        </p>
+        <footer class="pt-sm border-t border-light-outline-variant flex items-center justify-between gap-sm">
+          <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">3 commits</span>
+          <span class="inline-flex items-center gap-xs font-label text-label-sm text-light-error" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-[15px]">cancel</span>
+            1 test fallido
+          </span>
+        </footer>
+      </a>
+
+      <!-- Card 2: PR abierto -->
+      <a
+        href="#sesion-dark-mode"
+        data-component-id="card-interactive"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-lg flex flex-col gap-sm hover:border-light-primary transition-colors duration-state-change ease-state-change"
+      >
+        <header class="flex items-start justify-between gap-sm">
+          <div class="flex flex-col gap-xs min-w-0">
+            <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">mateo/devpulse-app</span>
+            <div class="flex items-center gap-xs text-light-on-surface-muted">
+              <span class="material-symbols-outlined text-[14px]">call_split</span>
+              <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">feat/dark-mode</span>
+            </div>
+          </div>
+          <span
+            data-component-id="badge-success"
+            data-component-type="badge"
+            data-component-variant="success"
+            role="status"
+            class="shrink-0 inline-flex items-center px-sm py-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm"
+          >
+            <span data-design-text-token="label-sm">PR abierto</span>
+          </span>
+        </header>
+        <p class="font-body text-body-sm text-light-on-surface-muted text-pretty" data-design-text-token="body-sm">
+          Paleta de alto contraste y sintaxis adaptativa para el visor de diffs.
+        </p>
+        <footer class="pt-sm border-t border-light-outline-variant flex items-center justify-between gap-sm">
+          <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">5 commits</span>
+          <span class="inline-flex items-center gap-xs font-label text-label-sm text-success" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-[15px]">check_circle</span>
+            Tests OK
+          </span>
+        </footer>
+      </a>
+
+      <!-- Card 3: En curso -->
+      <a
+        href="#sesion-payment"
+        data-component-id="card-interactive"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-lg flex flex-col gap-sm hover:border-light-primary transition-colors duration-state-change ease-state-change"
+      >
+        <header class="flex items-start justify-between gap-sm">
+          <div class="flex flex-col gap-xs min-w-0">
+            <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">mateo/simap-api</span>
+            <div class="flex items-center gap-xs text-light-on-surface-muted">
+              <span class="material-symbols-outlined text-[14px]">call_split</span>
+              <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">fix/payment-timeout</span>
+            </div>
+          </div>
+          <span
+            data-component-id="badge-status"
+            data-component-type="badge"
+            data-component-variant="status"
+            role="status"
+            class="shrink-0 inline-flex items-center px-sm py-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm"
+          >
+            <span data-design-text-token="label-sm">En curso</span>
+          </span>
+        </header>
+        <p class="font-body text-body-sm text-light-on-surface-muted text-pretty" data-design-text-token="body-sm">
+          Reintento exponencial e idempotencia en webhook de cobros.
+        </p>
+        <footer class="pt-sm border-t border-light-outline-variant flex items-center justify-between gap-sm">
+          <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">2 commits</span>
+          <span class="inline-flex items-center gap-xs font-label text-label-sm text-success" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-[15px]">check_circle</span>
+            Tests OK
+          </span>
+        </footer>
+      </a>
+
+      <!-- Card 4: Revisar -->
+      <a
+        href="#sesion-portfolio"
+        data-component-id="card-interactive"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-lg flex flex-col gap-sm hover:border-light-primary transition-colors duration-state-change ease-state-change"
+      >
+        <header class="flex items-start justify-between gap-sm">
+          <div class="flex flex-col gap-xs min-w-0">
+            <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">mateo/portfolio</span>
+            <div class="flex items-center gap-xs text-light-on-surface-muted">
+              <span class="material-symbols-outlined text-[14px]">call_split</span>
+              <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">feat/case-studies</span>
+            </div>
+          </div>
+          <span
+            data-component-id="badge-warning"
+            data-component-type="badge"
+            data-component-variant="warning"
+            role="status"
+            class="shrink-0 inline-flex items-center px-sm py-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm"
+          >
+            <span data-design-text-token="label-sm">Revisar</span>
+          </span>
+        </header>
+        <p class="font-body text-body-sm text-light-on-surface-muted text-pretty" data-design-text-token="body-sm">
+          Generación estática de métricas y capturas en MDX.
+        </p>
+        <footer class="pt-sm border-t border-light-outline-variant flex items-center justify-between gap-sm">
+          <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">4 commits</span>
+          <span class="inline-flex items-center gap-xs font-label text-label-sm text-success" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-[15px]">check_circle</span>
+            Tests OK
+          </span>
+        </footer>
+      </a>
+
+    </main>
+
+    <!-- Floating Primary Action -->
+    <div class="fixed bottom-[76px] left-1/2 -translate-x-1/2 w-full max-w-[390px] px-page-x flex justify-end pointer-events-none z-20">
+      <button
+        data-component-id="button-with-icon"
+        data-component-type="button"
+        data-component-variant="with-icon"
+        type="button"
+        class="pointer-events-auto inline-flex items-center justify-center gap-sm px-lg py-md rounded-full bg-light-primary text-light-on-primary shadow-lg font-label text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change"
+      >
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+        <span data-design-text-token="label-lg">Nueva sesión</span>
+      </button>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav aria-label="Navegación principal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-light-surface-container-lowest border-t border-light-outline-variant px-lg py-sm grid grid-cols-3 z-30">
+      <a href="#sesiones" aria-current="page" class="flex flex-col items-center gap-xs text-light-primary">
+        <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">terminal</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Sesiones</span>
+      </a>
+      <a href="#repos" class="flex flex-col items-center gap-xs text-light-on-surface-muted hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-[22px]">folder_code</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Repos</span>
+      </a>
+      <a href="#ajustes" class="flex flex-col items-center gap-xs text-light-on-surface-muted hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-[22px]">tune</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Ajustes</span>
+      </a>
+    </nav>
+
+  </div>
+</body>
+</html>

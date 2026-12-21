@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sesión · feat/filtro-fechas — DevPulse</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-light-surface flex flex-col relative pb-[88px]">
+
+    <!-- Fixed Contextual Header -->
+    <header class="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-x py-md flex flex-col gap-sm">
+      <div class="flex items-center justify-between gap-sm">
+        <div class="flex items-center gap-sm min-w-0">
+          <button
+            data-component-id="button-icon"
+            data-component-type="button"
+            data-component-variant="icon"
+            type="button"
+            aria-label="Volver"
+            class="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface"
+          >
+            <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+          </button>
+          <div class="flex flex-col min-w-0">
+            <h1 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Filtro por rango de fechas</h1>
+            <span class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">mateo/simap-api</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="shrink-0 px-md py-xs rounded-md bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors duration-state-change ease-state-change"
+        >
+          <span data-design-text-token="label-md">Revisar cambios</span>
+        </button>
+      </div>
+      <div class="flex items-center justify-between gap-sm pt-xs">
+        <div class="flex items-center gap-xs text-light-on-surface-muted">
+          <span class="material-symbols-outlined text-[14px]">call_split</span>
+          <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">main → feat/filtro-fechas</span>
+        </div>
+        <span
+          data-component-id="badge-status"
+          data-component-type="badge"
+          data-component-variant="status"
+          role="status"
+          class="inline-flex items-center px-sm py-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm"
+        >
+          <span data-design-text-token="label-sm">En curso</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Persistent Conversational Thread -->
+    <main class="px-page-x py-lg flex flex-col gap-lg">
+
+      <!-- User Message 1 (Voz) -->
+      <div class="flex flex-col items-end gap-xs">
+        <div class="flex items-center gap-xs">
+          <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-surface-container text-light-on-surface-muted font-label text-label-sm" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-[13px]">mic</span>
+            Voz
+          </span>
+        </div>
+        <div class="max-w-[88%] bg-light-inverse-surface text-light-inverse-on-surface rounded-lg px-md py-md">
+          <p class="font-body text-body-md text-pretty" data-design-text-token="body-md">
+            Agrega un filtro por rango de fechas en el listado de reportes y valida que la fecha final sea mayor a la inicial.
+          </p>
+        </div>
+      </div>
+
+      <!-- Agent Response Card -->
+      <article
+        data-component-id="card-action"
+        data-component-type="card"
+        data-component-variant="action"
+        class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-lg flex flex-col gap-md"
+      >
+        <header class="flex items-center justify-between gap-sm">
+          <div class="flex items-center gap-xs">
+            <span class="material-symbols-outlined text-[18px] text-light-primary">smart_toy</span>
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Agente DevPulse</h2>
+          </div>
+          <span class="px-sm py-xs rounded-sm bg-light-surface-container font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">a3f91c2</span>
+        </header>
+
+        <p class="font-body text-body-sm text-light-on-surface text-pretty" data-design-text-token="body-sm">
+          Agregué los parámetros <span class="font-mono text-mono-sm">from</span> y <span class="font-mono text-mono-sm">to</span> en el controlador de reportes y el validador de rango en <span class="font-mono text-mono-sm">dateRange.ts</span>.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-sm">
+          <span class="px-sm py-xs rounded-sm bg-light-surface-container-low font-mono text-mono-sm text-light-on-surface tabular-nums" data-design-text-token="mono-sm">+64 / -12</span>
+          <span class="px-sm py-xs rounded-sm bg-light-surface-container-low font-label text-label-sm text-light-on-surface-muted tabular-nums" data-design-text-token="label-sm">3 archivos</span>
+          <span class="px-sm py-xs rounded-full bg-light-error-container text-light-on-error-container font-label text-label-sm" data-design-text-token="label-sm">Tests: 1 fallido</span>
+        </div>
+
+        <footer class="pt-sm border-t border-light-outline-variant flex justify-end">
+          <button type="button" class="inline-flex items-center gap-xs font-label text-label-md text-light-secondary hover:underline">
+            <span data-design-text-token="label-md">Ver diff y errores</span>
+            <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+          </button>
+        </footer>
+      </article>
+
+      <!-- User Message 2 (Texto) -->
+      <div class="flex flex-col items-end gap-xs">
+        <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-surface-container text-light-on-surface-muted font-label text-label-sm" data-design-text-token="label-sm">
+          Texto
+        </span>
+        <div class="max-w-[88%] bg-light-inverse-surface text-light-inverse-on-surface rounded-lg px-md py-md">
+          <p class="font-body text-body-md text-pretty" data-design-text-token="body-md">
+            Corrige el test de fechas inválidas y usa el formato ISO.
+          </p>
+        </div>
+      </div>
+
+      <!-- Agent Running Indicator -->
+      <div class="bg-light-secondary-container border border-light-outline-variant rounded-lg p-md flex items-center gap-md">
+        <span class="material-symbols-outlined text-[20px] text-light-on-secondary-container animate-spin">progress_activity</span>
+        <div class="flex flex-col gap-xs">
+          <span class="font-label text-label-md text-light-on-secondary-container" data-design-text-token="label-md">Analizando y corriendo tests en GitHub Actions...</span>
+          <span class="font-mono text-mono-sm text-light-on-secondary-container" data-design-text-token="mono-sm">workflow: devpulse-ci.yml</span>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Fixed Bottom Iteration Bar -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-light-surface-container-lowest border-t border-light-outline-variant px-page-x py-sm flex items-center gap-sm z-30">
+      <input
+        type="text"
+        placeholder="Escribe una iteración..."
+        aria-label="Instrucción adicional"
+        class="flex-1 px-md py-sm rounded-full bg-light-surface border border-light-outline-variant font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary"
+      >
+      <button
+        type="button"
+        aria-label="Dictar en el dispositivo"
+        class="shrink-0 w-10 h-10 rounded-full bg-light-primary-tint text-light-on-primary-tint flex items-center justify-center"
+      >
+        <span class="material-symbols-outlined text-[20px]">mic</span>
+      </button>
+      <button
+        type="button"
+        aria-label="Enviar"
+        class="shrink-0 w-10 h-10 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center"
+      >
+        <span class="material-symbols-outlined text-[20px]">send</span>
+      </button>
+    </div>
+
+  </div>
+</body>
+</html>

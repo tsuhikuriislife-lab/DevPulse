@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Repos y Ajustes — DevPulse</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-light-surface flex flex-col relative pb-[84px]">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant px-page-x py-md flex items-center justify-between">
+      <div class="flex items-center gap-sm">
+        <div class="w-8 h-8 rounded-md bg-light-primary flex items-center justify-center text-light-on-primary">
+          <span class="material-symbols-outlined text-[18px]">bolt</span>
+        </div>
+        <h1 class="font-headline text-headline-lg-mobile text-light-on-surface" data-design-text-token="headline-lg-mobile">Repos y Ajustes</h1>
+      </div>
+      <img src="../../images/avatar_mateo.jpg" alt="Avatar de @mateo en GitHub" class="w-8 h-8 rounded-full object-cover border border-light-outline-variant">
+    </header>
+
+    <main class="px-page-x py-lg flex flex-col gap-lg">
+
+      <!-- Connected GitHub Account -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-lg flex items-center justify-between gap-md">
+        <div class="flex items-center gap-md min-w-0">
+          <img src="../../images/avatar_mateo.jpg" alt="Mateo" class="w-11 h-11 rounded-full object-cover border border-light-outline-variant shrink-0">
+          <div class="flex flex-col min-w-0">
+            <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">@mateo</span>
+            <span class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">GitHub conectado · Plan Pro</span>
+          </div>
+        </div>
+        <button type="button" class="shrink-0 px-sm py-xs rounded-md bg-light-surface-container text-light-on-surface font-label text-label-sm">
+          <span data-design-text-token="label-sm">Cambiar</span>
+        </button>
+      </section>
+
+      <!-- Connected Repositories -->
+      <section class="flex flex-col gap-sm">
+        <h2 class="font-label text-label-md text-light-on-surface-muted" data-design-text-token="label-md">Repositorios conectados</h2>
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg divide-y divide-light-outline-variant">
+          <div class="p-md flex items-center justify-between gap-sm">
+            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">mateo/simap-api</span>
+            <span class="px-sm py-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Configurado</span>
+          </div>
+          <div class="p-md flex items-center justify-between gap-sm">
+            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">mateo/devpulse-app</span>
+            <span class="px-sm py-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Configurado</span>
+          </div>
+          <div class="p-md flex items-center justify-between gap-sm">
+            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">mateo/portfolio</span>
+            <span class="px-sm py-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm" data-design-text-token="label-sm">Pendiente configurar</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI Provider (BYOK) -->
+      <section class="flex flex-col gap-sm">
+        <h2 class="font-label text-label-md text-light-on-surface-muted" data-design-text-token="label-md">Proveedor de IA</h2>
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-lg flex flex-col gap-md">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col gap-xs">
+              <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Gemini API</span>
+              <span class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Google AI Studio · BYOK</span>
+            </div>
+            <span class="px-sm py-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Activa</span>
+          </div>
+          <div class="flex items-center justify-between gap-sm pt-sm border-t border-light-outline-variant">
+            <span class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">AIzaSyD••••••9kL2</span>
+            <button type="button" class="px-md py-xs rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-sm hover:bg-light-surface-container-low">
+              <span data-design-text-token="label-sm">Cambiar clave</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Preferences -->
+      <section class="flex flex-col gap-sm">
+        <h2 class="font-label text-label-md text-light-on-surface-muted" data-design-text-token="label-md">Preferencias</h2>
+        <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg divide-y divide-light-outline-variant">
+          <div class="p-md flex items-center justify-between gap-md">
+            <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Notificaciones push</span>
+            <button type="button" role="switch" aria-checked="true" aria-label="Notificaciones push" class="shrink-0 w-11 h-6 rounded-full bg-light-primary p-xs flex items-center justify-end">
+              <span class="w-4 h-4 rounded-full bg-light-on-primary"></span>
+            </button>
+          </div>
+          <div class="p-md flex items-center justify-between gap-md">
+            <div class="flex flex-col gap-xs">
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Conservar ramas tras Merge</span>
+              <span class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Siempre activo</span>
+            </div>
+            <button type="button" role="switch" aria-checked="true" disabled aria-label="Conservar ramas tras Merge" class="shrink-0 w-11 h-6 rounded-full bg-light-primary opacity-70 p-xs flex items-center justify-end cursor-not-allowed">
+              <span class="w-4 h-4 rounded-full bg-light-on-primary"></span>
+            </button>
+          </div>
+          <div class="p-md flex items-center justify-between gap-md">
+            <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Transcripción de voz en el dispositivo</span>
+            <button type="button" role="switch" aria-checked="true" aria-label="Transcripción de voz en el dispositivo" class="shrink-0 w-11 h-6 rounded-full bg-light-primary p-xs flex items-center justify-end">
+              <span class="w-4 h-4 rounded-full bg-light-on-primary"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav aria-label="Navegación principal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-light-surface-container-lowest border-t border-light-outline-variant px-lg py-sm grid grid-cols-3 z-30">
+      <a href="#sesiones" class="flex flex-col items-center gap-xs text-light-on-surface-muted hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-[22px]">terminal</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Sesiones</span>
+      </a>
+      <a href="#repos" class="flex flex-col items-center gap-xs text-light-on-surface-muted hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-[22px]">folder_code</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Repos</span>
+      </a>
+      <a href="#ajustes" aria-current="page" class="flex flex-col items-center gap-xs text-light-primary">
+        <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">tune</span>
+        <span class="font-label text-label-sm" data-design-text-token="label-sm">Ajustes</span>
+      </a>
+    </nav>
+
+  </div>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nueva sesión — DevPulse</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-light-surface flex flex-col relative pb-[96px]">
+
+    <!-- Contextual Header -->
+    <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant px-page-x py-md flex items-center gap-md">
+      <button
+        data-component-id="button-icon"
+        data-component-type="button"
+        data-component-variant="icon"
+        type="button"
+        aria-label="Volver a sesiones"
+        class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface"
+      >
+        <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+      </button>
+      <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Nueva sesión</h1>
+    </header>
+
+    <main class="px-page-x py-lg flex flex-col gap-lg">
+
+      <!-- Repository Selector -->
+      <section class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Repositorio</span>
+        <button type="button" class="w-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md px-md py-md flex items-center justify-between gap-sm text-left hover:border-light-primary transition-colors duration-state-change ease-state-change">
+          <div class="flex items-center gap-sm">
+            <span class="material-symbols-outlined text-[18px] text-light-on-surface-muted">folder_code</span>
+            <span class="font-mono text-mono-md text-light-on-surface" data-design-text-token="mono-md">mateo/simap-api</span>
+          </div>
+          <span class="material-symbols-outlined text-[18px] text-light-on-surface-muted">expand_more</span>
+        </button>
+      </section>
+
+      <!-- Base Branch & New Branch -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-lg flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Rama base</span>
+          <button type="button" class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-light-surface-container text-light-on-surface font-mono text-mono-sm">
+            <span class="material-symbols-outlined text-[14px]">call_split</span>
+            <span data-design-text-token="mono-sm">main</span>
+            <span class="material-symbols-outlined text-[14px]">expand_more</span>
+          </button>
+        </div>
+
+        <div class="pt-md border-t border-light-outline-variant flex items-center justify-between gap-sm">
+          <div class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">+ Crear nueva rama</span>
+            <span class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">Aislada desde main antes de abrir PR</span>
+          </div>
+          <button type="button" role="switch" aria-checked="true" aria-label="Crear nueva rama" class="w-11 h-6 rounded-full bg-light-primary p-xs flex items-center justify-end transition-colors duration-state-change ease-state-change">
+            <span class="w-4 h-4 rounded-full bg-light-on-primary shadow-sm"></span>
+          </button>
+        </div>
+
+        <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="w-full flex flex-col gap-xs">
+          <span class="font-label text-label-sm text-light-on-surface-muted" data-design-text-token="label-sm">Nombre de la rama de trabajo</span>
+          <input
+            type="text"
+            value="feat/filtro-fechas"
+            placeholder="feat/nombre-rama"
+            class="w-full px-md py-sm rounded-md bg-light-surface border border-light-outline-variant font-mono text-mono-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary"
+          >
+        </label>
+      </section>
+
+      <!-- Prompt & On-Device Voice Dictation -->
+      <section class="flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <label for="agent-prompt" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Instrucción para el agente</label>
+          <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-[14px]">graphic_eq</span>
+            Texto transcrito
+          </span>
+        </div>
+
+        <textarea
+          id="agent-prompt"
+          rows="4"
+          placeholder="Describe qué quieres cambiar o dictalo con tu voz..."
+          class="w-full p-md rounded-lg bg-light-surface-container-lowest border border-light-outline-variant font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary resize-none"
+        >Agrega un filtro por rango de fechas en el listado de reportes y valida que la fecha final sea mayor a la inicial.</textarea>
+
+        <button
+          type="button"
+          class="w-full py-md px-lg rounded-lg bg-light-primary-tint border border-light-primary text-light-on-primary-tint flex items-center justify-center gap-sm hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change"
+        >
+          <span class="material-symbols-outlined text-[20px]">mic</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Dictar (transcripción en el dispositivo)</span>
+        </button>
+      </section>
+
+    </main>
+
+    <!-- Bottom Action Dock -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-light-surface-container-lowest border-t border-light-outline-variant px-page-x py-md z-30">
+      <button
+        data-component-id="button-primary"
+        data-component-type="button"
+        data-component-variant="primary"
+        type="button"
+        class="w-full inline-flex items-center justify-center gap-sm px-lg py-md rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change ease-state-change"
+      >
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">play_arrow</span>
+        <span data-design-text-token="label-lg">Iniciar sesión</span>
+      </button>
+    </div>
+
+  </div>
+</body>
+</html>

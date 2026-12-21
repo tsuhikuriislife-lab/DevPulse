@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PR #42 — DevPulse</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-light-surface flex flex-col relative pb-[140px]">
+
+    <!-- Contextual Header -->
+    <header class="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-x py-md flex flex-col gap-xs">
+      <div class="flex items-center justify-between gap-sm">
+        <div class="flex items-center gap-sm">
+          <button
+            data-component-id="button-icon"
+            data-component-type="button"
+            data-component-variant="icon"
+            type="button"
+            aria-label="Volver"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface"
+          >
+            <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+          </button>
+          <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">PR #42</h1>
+        </div>
+        <span
+          data-component-id="badge-success"
+          data-component-type="badge"
+          data-component-variant="success"
+          role="status"
+          class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm"
+        >
+          <span class="material-symbols-outlined text-[14px]">merge_type</span>
+          <span data-design-text-token="label-sm">Listo para Merge</span>
+        </span>
+      </div>
+      <div class="flex items-center gap-xs text-light-on-surface-muted pl-[44px]">
+        <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">feat/filtro-fechas → main</span>
+      </div>
+    </header>
+
+    <main class="px-page-x py-lg flex flex-col gap-md">
+
+      <!-- All Checks Green -->
+      <section class="bg-success-container border border-light-outline-variant rounded-lg p-md flex items-center justify-between gap-sm">
+        <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-success-container" data-design-text-token="label-sm">
+          <span class="material-symbols-outlined text-[16px]">check_circle</span>
+          Build OK
+        </span>
+        <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-success-container" data-design-text-token="label-sm">
+          <span class="material-symbols-outlined text-[16px]">check_circle</span>
+          Lint OK
+        </span>
+        <span class="inline-flex items-center gap-xs font-label text-label-sm text-on-success-container tabular-nums" data-design-text-token="label-sm">
+          <span class="material-symbols-outlined text-[16px]">check_circle</span>
+          Tests: 24/24
+        </span>
+      </section>
+
+      <!-- Consolidated Session Summary -->
+      <article
+        data-component-id="card-elevated"
+        data-component-type="card"
+        data-component-variant="elevated"
+        class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-lg flex flex-col gap-md"
+      >
+        <header class="flex items-center justify-between gap-sm">
+          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Resumen consolidado</h2>
+          <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">2 commits · 3 archivos</span>
+        </header>
+        <p class="font-body text-body-sm text-light-on-surface text-pretty" data-design-text-token="body-sm">
+          Filtro por rango de fechas en formato ISO-8601 para el listado de reportes, con validación 400 cuando la fecha final es menor a la inicial.
+        </p>
+        <div class="flex flex-wrap gap-sm pt-xs">
+          <span class="px-sm py-xs rounded-sm bg-light-surface-container-low font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">a3f91c2</span>
+          <span class="px-sm py-xs rounded-sm bg-light-surface-container-low font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">b8e409d</span>
+          <span class="px-sm py-xs rounded-sm bg-light-surface-container-low font-mono text-mono-sm text-success tabular-nums" data-design-text-token="mono-sm">+72 / -14</span>
+        </div>
+      </article>
+
+      <!-- PR Comments -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-lg flex flex-col gap-md">
+        <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Comentarios (1)</h2>
+        <div class="flex items-start gap-sm">
+          <img src="../../images/avatar_elena.jpg" alt="Avatar de @elena" class="w-8 h-8 rounded-full object-cover border border-light-outline-variant shrink-0">
+          <div class="flex flex-col gap-xs min-w-0">
+            <div class="flex items-center gap-sm">
+              <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">@elena</span>
+              <span class="font-body text-body-sm text-light-on-surface-muted" data-design-text-token="body-sm">hace 4 min</span>
+            </div>
+            <p class="font-body text-body-sm text-light-on-surface text-pretty" data-design-text-token="body-sm">
+              Probado con fechas límite en ISO-8601. La validación devuelve 400 como se esperaba. Listo para merge.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Branch Preservation Note -->
+      <div class="px-md py-sm rounded-md bg-light-surface-container-low border border-light-outline-variant flex items-center gap-sm">
+        <span class="material-symbols-outlined text-[18px] text-light-secondary shrink-0">info</span>
+        <p class="font-body text-body-sm text-light-on-surface-muted text-pretty" data-design-text-token="body-sm">
+          La rama <span class="font-mono text-mono-sm text-light-on-surface">feat/filtro-fechas</span> se conservará en GitHub tras el merge.
+        </p>
+      </div>
+
+    </main>
+
+    <!-- Bottom Actions -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-light-surface-container-lowest border-t border-light-outline-variant px-page-x py-md flex flex-col gap-sm z-30">
+      <button
+        data-component-id="button-primary"
+        data-component-type="button"
+        data-component-variant="primary"
+        type="button"
+        class="w-full inline-flex items-center justify-center gap-sm px-lg py-md rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container"
+      >
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">merge</span>
+        <span data-design-text-token="label-lg">Aprobar y hacer Merge</span>
+      </button>
+      <div class="grid grid-cols-2 gap-sm">
+        <button
+          data-component-id="button-secondary"
+          data-component-type="button"
+          data-component-variant="secondary"
+          type="button"
+          class="py-sm px-md rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-md"
+        >
+          <span data-design-text-token="label-md">Seguir iterando</span>
+        </button>
+        <button
+          data-component-id="button-destructive"
+          data-component-type="button"
+          data-component-variant="destructive"
+          type="button"
+          class="py-sm px-md rounded-md bg-light-error-container text-light-on-error-container font-label text-label-md"
+        >
+          <span data-design-text-token="label-md">Cerrar PR</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>

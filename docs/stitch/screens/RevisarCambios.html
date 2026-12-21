@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Revisar cambios — DevPulse</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-light-surface flex flex-col relative pb-[92px]">
+
+    <!-- Contextual Header -->
+    <header class="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-page-x py-md flex items-center gap-md">
+      <button
+        data-component-id="button-icon"
+        data-component-type="button"
+        data-component-variant="icon"
+        type="button"
+        aria-label="Volver a la sesión"
+        class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface"
+      >
+        <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+      </button>
+      <div class="flex flex-col">
+        <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Revisar cambios</h1>
+        <span class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">main...feat/filtro-fechas</span>
+      </div>
+    </header>
+
+    <main class="px-page-x py-md flex flex-col gap-md">
+
+      <!-- Tabs -->
+      <div
+        data-component-id="tabs-horizontal"
+        data-component-type="tabs"
+        data-component-variant="horizontal"
+      >
+        <div role="tablist" aria-label="Vistas de revisión" class="grid grid-cols-3 gap-xs p-xs rounded-md bg-light-surface-container">
+          <button
+            role="tab"
+            id="tab-resumen"
+            aria-selected="true"
+            aria-controls="panel-resumen"
+            tabindex="0"
+            class="py-sm px-xs rounded-sm bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm shadow-sm"
+          >
+            <span data-design-text-token="label-sm">Resumen</span>
+          </button>
+          <button
+            role="tab"
+            id="tab-archivos"
+            aria-selected="false"
+            aria-controls="panel-archivos"
+            tabindex="-1"
+            class="py-sm px-xs rounded-sm text-light-on-surface-muted font-label text-label-sm"
+          >
+            <span data-design-text-token="label-sm">Archivos (3)</span>
+          </button>
+          <button
+            role="tab"
+            id="tab-tests"
+            aria-selected="false"
+            aria-controls="panel-tests"
+            tabindex="-1"
+            class="py-sm px-xs rounded-sm text-light-on-surface-muted font-label text-label-sm"
+          >
+            <span data-design-text-token="label-sm">Tests &amp; Logs</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Checks Block -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-md flex items-center justify-between gap-sm">
+        <span class="inline-flex items-center gap-xs font-label text-label-sm text-success" data-design-text-token="label-sm">
+          <span class="material-symbols-outlined text-[16px]">check_circle</span>
+          Build OK
+        </span>
+        <span class="inline-flex items-center gap-xs font-label text-label-sm text-success" data-design-text-token="label-sm">
+          <span class="material-symbols-outlined text-[16px]">check_circle</span>
+          Lint OK
+        </span>
+        <span class="inline-flex items-center gap-xs font-label text-label-sm text-light-error" data-design-text-token="label-sm">
+          <span class="material-symbols-outlined text-[16px]">cancel</span>
+          Tests: 1 fallido
+        </span>
+      </section>
+
+      <!-- Readable Test Error Block -->
+      <section class="bg-light-error-container border border-light-outline-variant rounded-lg p-md flex flex-col gap-sm">
+        <div class="flex items-center gap-xs text-light-on-error-container">
+          <span class="material-symbols-outlined text-[18px]">bug_report</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Fallo en suite de integración</span>
+        </div>
+        <div class="bg-light-surface-container-lowest rounded-sm p-sm border border-light-outline-variant">
+          <code class="font-mono text-mono-sm text-light-on-error-container block break-words" data-design-text-token="mono-sm">
+            ReportFilter.test.ts:42 — Expected 400 but received 200
+          </code>
+        </div>
+        <button
+          type="button"
+          class="w-full py-sm px-md rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-md flex items-center justify-center gap-xs hover:bg-light-surface-container-low"
+        >
+          <span class="material-symbols-outlined text-[16px] text-light-primary">auto_fix_high</span>
+          <span data-design-text-token="label-md">Pedir al agente que lo arregle</span>
+        </button>
+      </section>
+
+      <!-- Compact Changed Files List -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg overflow-hidden">
+        <header class="px-md py-sm bg-light-surface-container-low border-b border-light-outline-variant flex items-center justify-between">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Archivos modificados (3)</span>
+          <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">+64 / -12</span>
+        </header>
+        <div class="divide-y divide-light-outline-variant">
+          <div class="px-md py-sm flex items-center justify-between gap-sm bg-light-primary-tint">
+            <span class="font-mono text-mono-sm text-light-on-primary-tint" data-design-text-token="mono-sm">src/validators/dateRange.ts</span>
+            <span class="font-mono text-mono-sm text-diff-add-text tabular-nums" data-design-text-token="mono-sm">+22 / -0</span>
+          </div>
+          <div class="px-md py-sm flex items-center justify-between gap-sm">
+            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">src/routes/reports.ts</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">+38 / -8</span>
+          </div>
+          <div class="px-md py-sm flex items-center justify-between gap-sm">
+            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">tests/ReportFilter.test.ts</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-muted tabular-nums" data-design-text-token="mono-sm">+4 / -4</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mobile Diff Viewer -->
+      <section class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg overflow-hidden">
+        <header class="px-md py-sm bg-light-surface-container-low border-b border-light-outline-variant flex items-center justify-between">
+          <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">src/routes/reports.ts</span>
+          <span class="font-mono text-mono-sm text-light-on-surface-muted" data-design-text-token="mono-sm">@@ -18,6 +18,9 @@</span>
+        </header>
+        <div class="font-mono text-mono-sm overflow-x-auto">
+          <div class="px-sm py-xs text-light-on-surface-muted flex gap-sm">
+            <span class="w-5 text-right select-none tabular-nums">18</span>
+            <span>const { from, to } = req.query;</span>
+          </div>
+          <div class="px-sm py-xs bg-diff-del-bg text-diff-del-text flex gap-sm">
+            <span class="w-5 text-right select-none">-</span>
+            <span>return res.json(await listAll());</span>
+          </div>
+          <div class="px-sm py-xs bg-diff-add-bg text-diff-add-text flex gap-sm">
+            <span class="w-5 text-right select-none">+</span>
+            <span>if (!isValidRange(from, to)) {</span>
+          </div>
+          <div class="px-sm py-xs bg-diff-add-bg text-diff-add-text flex gap-sm">
+            <span class="w-5 text-right select-none">+</span>
+            <span>  return res.status(400).json({ err });</span>
+          </div>
+          <div class="px-sm py-xs bg-diff-add-bg text-diff-add-text flex gap-sm">
+            <span class="w-5 text-right select-none">+</span>
+            <span>}</span>
+          </div>
+          <div class="px-sm py-xs bg-diff-add-bg text-diff-add-text flex gap-sm">
+            <span class="w-5 text-right select-none">+</span>
+            <span>return res.json(await listByDate(from, to));</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Action Bar -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-light-surface-container-lowest border-t border-light-outline-variant px-page-x py-md grid grid-cols-3 gap-sm z-30">
+      <button
+        data-component-id="button-destructive"
+        data-component-type="button"
+        data-component-variant="destructive"
+        type="button"
+        class="py-sm px-sm rounded-md bg-light-error-container text-light-on-error-container font-label text-label-md"
+      >
+        <span data-design-text-token="label-md">Descartar</span>
+      </button>
+      <button
+        data-component-id="button-secondary"
+        data-component-type="button"
+        data-component-variant="secondary"
+        type="button"
+        class="py-sm px-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-md"
+      >
+        <span data-design-text-token="label-md">Iterar</span>
+      </button>
+      <button
+        data-component-id="button-primary"
+        data-component-type="button"
+        data-component-variant="primary"
+        type="button"
+        class="py-sm px-sm rounded-md bg-light-primary text-light-on-primary font-label text-label-md"
+      >
+        <span data-design-text-token="label-md">Crear PR</span>
+      </button>
+    </div>
+
+  </div>
+</body>
+</html>

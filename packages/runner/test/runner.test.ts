@@ -6,9 +6,11 @@ import {
   parseRunnerArgs,
   validateRunnerContext,
   type GeminiCreateInteractionParams,
+  type GeminiCreateInteractionParamsStreaming,
   type GeminiInteractionResponse,
   type GeminiInteractionsClient,
 } from '../src/index.js';
+import type { Interactions } from '@google/genai';
 
 describe('GeminiProvider and LlmProvider factory', () => {
   it('calls the @google/genai Interactions API and extracts text + tool calls', async () => {
@@ -106,6 +108,122 @@ describe('GeminiProvider and LlmProvider factory', () => {
     expect(() => createLlmProvider({ provider: 'anthropic', apiKey: 'sk-ant-123456' })).toThrow(
       /BYOK/,
     );
+  });
+
+  it('consumes SSE streaming events, streams thought summaries, and parses tool call JSON', async () => {
+    const events: Interactions.InteractionSSEEvent[] = [
+      {
+        event_type: 'step.start',
+        index: 0,
+        step: { type: 'thought' },
+      },
+      {
+        event_type: 'step.delta',
+        index: 0,
+        delta: {
+          type: 'thought_summary',
+          content: { type: 'text', text: 'Revisaré el archivo principal ' },
+        },
+      },
+      {
+        event_type: 'step.delta',
+        index: 0,
+        delta: {
+          type: 'thought_summary',
+          content: { type: 'text', text: 'antes de editar.' },
+        },
+      },
+      {
+        event_type: 'step.delta',
+        index: 0,
+        delta: {
+          type: 'thought_signature',
+          signature: 'sig_stream_999',
+        },
+      },
+      {
+        event_type: 'step.start',
+        index: 1,
+        step: { type: 'function_call', id: 'fc_1', name: 'read_file', arguments: {} },
+      },
+      {
+        event_type: 'step.delta',
+        index: 1,
+        delta: { type: 'arguments_delta', arguments: '{"path":"src/' },
+      },
+      {
+        event_type: 'step.delta',
+        index: 1,
+        delta: { type: 'arguments_delta', arguments: 'Main.java"}' },
+      },
+      {
+        event_type: 'step.start',
+        index: 2,
+        step: { type: 'model_output', content: [] },
+      },
+      {
+        event_type: 'step.delta',
+        index: 2,
+        delta: { type: 'text', text: 'Voy a leer Main.java.' },
+      },
+      {
+        event_type: 'interaction.completed',
+        interaction: {
+          id: 'int_1',
+          status: 'completed',
+          usage: {
+            total_input_tokens: 200,
+            total_output_tokens: 55,
+            total_tokens: 255,
+          },
+        },
+      },
+    ];
+
+    async function* makeStream(): AsyncIterable<Interactions.InteractionSSEEvent> {
+      for (const ev of events) {
+        yield ev;
+      }
+    }
+
+    const mockCreate = vi.fn<
+      (
+        params: GeminiCreateInteractionParams | GeminiCreateInteractionParamsStreaming,
+      ) => Promise<GeminiInteractionResponse | AsyncIterable<Interactions.InteractionSSEEvent>>
+    >(async () => makeStream());
+
+    const provider = createLlmProvider({
+      provider: 'gemini',
+      apiKey: 'test-key-stream',
+      geminiClient: { interactions: { create: mockCreate } },
+    });
+
+    const thoughtUpdates: string[] = [];
+    const response = await provider.generateTurn({
+      history: [{ kind: 'user', text: 'Analiza Main.java' }],
+      onThoughtDelta: (text) => thoughtUpdates.push(text),
+    });
+
+    expect(mockCreate.mock.calls[0]?.[0]?.stream).toBe(true);
+    expect(thoughtUpdates).toEqual([
+      'Revisaré el archivo principal ',
+      'Revisaré el archivo principal antes de editar.',
+    ]);
+    expect(response.thoughtItems).toEqual([
+      {
+        kind: 'thought',
+        signature: 'sig_stream_999',
+        summary: [
+          { type: 'text', text: 'Revisaré el archivo principal ' },
+          { type: 'text', text: 'antes de editar.' },
+        ],
+      },
+    ]);
+    expect(response.toolCalls).toEqual([
+      { id: 'fc_1', name: 'read_file', arguments: { path: 'src/Main.java' } },
+    ]);
+    expect(response.text).toBe('Voy a leer Main.java.');
+    expect(response.usage?.totalTokens).toBe(255);
   });
 });
 

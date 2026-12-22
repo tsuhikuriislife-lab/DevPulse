@@ -47,6 +47,7 @@ export interface LlmTurnRequest {
   readonly temperature?: number;
   readonly maxOutputTokens?: number;
   readonly reasoningEffort?: ReasoningEffort;
+  readonly onThoughtDelta?: (accumulatedThought: string) => void;
 }
 
 export interface LlmUsage {

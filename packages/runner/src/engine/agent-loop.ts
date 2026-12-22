@@ -223,6 +223,7 @@ export async function runAgentSession(
       });
 
       const turnStartMs = Date.now();
+      let lastThoughtEmitMs = 0;
       const response = await options.provider.generateTurn({
         model: context.llmModel,
         reasoningEffort: context.reasoningEffort,
@@ -230,6 +231,20 @@ export async function runAgentSession(
         history,
         tools: AGENT_TOOL_DEFINITIONS,
         temperature: 0.2,
+        onThoughtDelta: (accumulatedThought) => {
+          const now = Date.now();
+          if (now - lastThoughtEmitMs < 3000 || accumulatedThought.trim().length === 0) {
+            return;
+          }
+          lastThoughtEmitMs = now;
+          void reportProgress({
+            kind: 'thought',
+            step,
+            maxSteps: context.maxAgentSteps,
+            label: `Razonando (Paso ${step}/${context.maxAgentSteps})...`,
+            detail: truncateDetail(accumulatedThought),
+          });
+        },
       });
       const turnDurationMs = Date.now() - turnStartMs;
 

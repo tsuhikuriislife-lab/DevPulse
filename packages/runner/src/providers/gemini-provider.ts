@@ -7,10 +7,14 @@ import type {
   LlmThoughtItem,
   LlmTurnRequest,
   LlmTurnResponse,
+  LlmUsage,
 } from './types.js';
 
 export type GeminiCreateInteractionParams =
   Interactions.InteractionCreateParams.CreateModelInteractionParamsNonStreaming;
+
+export type GeminiCreateInteractionParamsStreaming =
+  Interactions.InteractionCreateParams.CreateModelInteractionParamsStreaming;
 
 export type GeminiInteractionResponse = Pick<
   GoogleGenAIInteraction,
@@ -19,14 +23,273 @@ export type GeminiInteractionResponse = Pick<
 
 export interface GeminiInteractionsClient {
   interactions: {
-    create(params: GeminiCreateInteractionParams): Promise<GeminiInteractionResponse>;
+    create(
+      params: GeminiCreateInteractionParams | GeminiCreateInteractionParamsStreaming,
+    ): Promise<GeminiInteractionResponse | AsyncIterable<Interactions.InteractionSSEEvent>>;
   };
 }
 
 export interface GeminiProviderOptions {
   readonly apiKey: string;
   readonly defaultModel?: string;
+  readonly stallTimeoutMs?: number;
   readonly client?: GeminiInteractionsClient;
+}
+
+const GEMINI_RETRY_DELAYS_MS = [2000, 5000] as const;
+const GEMINI_STREAM_STALL_TIMEOUT_MS = 300_000;
+
+function isAsyncIterable<T>(value: unknown): value is AsyncIterable<T> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Symbol.asyncIterator in value &&
+    typeof (value as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator] === 'function'
+  );
+}
+
+function isTransientGeminiError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /\b(429|500|503|504)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|try again later/i.test(
+    message,
+  );
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(
+        new Error(
+          `Inactividad prolongada (${Math.round(timeoutMs / 1000)}s sin eventos) en ${label}.`,
+        ),
+      );
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+function safeParseArgumentsJson(
+  raw: string,
+  fallback?: Record<string, unknown>,
+): Record<string, unknown> {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return fallback ?? {};
+  }
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return fallback ?? {};
+  } catch {
+    return fallback ?? {};
+  }
+}
+
+interface StreamStepAccumulator {
+  type: string;
+  id?: string;
+  name?: string;
+  argumentsObj?: Record<string, unknown>;
+  argumentsRaw: string;
+  signature?: string;
+  summaryParts: Array<{ type: 'text'; text: string }>;
+  text: string;
+}
+
+function extractTextFromContentArray(content: unknown): string {
+  if (!Array.isArray(content)) {
+    return '';
+  }
+  const chunks: string[] = [];
+  for (const part of content) {
+    if (
+      part &&
+      typeof part === 'object' &&
+      'type' in part &&
+      (part as { type?: unknown }).type === 'text' &&
+      'text' in part &&
+      typeof (part as { text?: unknown }).text === 'string'
+    ) {
+      chunks.push((part as { text: string }).text);
+    }
+  }
+  return chunks.join('');
+}
+
+async function consumeGeminiStream(
+  stream: AsyncIterable<Interactions.InteractionSSEEvent>,
+  model: string,
+  onThoughtDelta: ((accumulatedThought: string) => void) | undefined,
+  stallTimeoutMs: number,
+): Promise<{
+  readonly text: string;
+  readonly toolCalls: AgentToolCall[];
+  readonly thoughtItems: LlmThoughtItem[];
+  readonly usage?: LlmUsage;
+}> {
+  const stepsByIndex = new Map<number, StreamStepAccumulator>();
+  const iterator = stream[Symbol.asyncIterator]();
+  let accumulatedThought = '';
+  let usage: LlmUsage | undefined;
+
+  while (true) {
+    const nextResult = await withTimeout(
+      iterator.next(),
+      stallTimeoutMs,
+      `stream de Gemini (${model})`,
+    );
+    if (nextResult.done) {
+      break;
+    }
+
+    const event = nextResult.value;
+    switch (event.event_type) {
+      case 'step.start': {
+        const step = event.step;
+        const acc: StreamStepAccumulator = {
+          type: step.type,
+          argumentsRaw: '',
+          summaryParts: [],
+          text: '',
+        };
+        if (step.type === 'function_call') {
+          acc.id = step.id;
+          acc.name = step.name;
+          if (step.arguments && typeof step.arguments === 'object') {
+            acc.argumentsObj = step.arguments as Record<string, unknown>;
+          }
+        } else if (step.type === 'thought') {
+          if (step.signature !== undefined) {
+            acc.signature = step.signature;
+          }
+          const initialSummary = extractTextFromContentArray(step.summary);
+          if (initialSummary.length > 0) {
+            acc.summaryParts.push({ type: 'text', text: initialSummary });
+            accumulatedThought += initialSummary;
+            onThoughtDelta?.(accumulatedThought);
+          }
+        } else if (step.type === 'model_output') {
+          acc.text = extractTextFromContentArray(step.content);
+        }
+        stepsByIndex.set(event.index, acc);
+        break;
+      }
+
+      case 'step.delta': {
+        let acc = stepsByIndex.get(event.index);
+        if (!acc) {
+          acc = { type: 'unknown', argumentsRaw: '', summaryParts: [], text: '' };
+          stepsByIndex.set(event.index, acc);
+        }
+        const delta = event.delta;
+        if (delta.type === 'thought_signature') {
+          acc.type = 'thought';
+          if (delta.signature !== undefined) {
+            acc.signature = delta.signature;
+          }
+        } else if (delta.type === 'thought_summary') {
+          acc.type = 'thought';
+          const content = delta.content;
+          if (
+            content &&
+            typeof content === 'object' &&
+            'type' in content &&
+            content.type === 'text' &&
+            'text' in content &&
+            typeof content.text === 'string'
+          ) {
+            acc.summaryParts.push({ type: 'text', text: content.text });
+            accumulatedThought += content.text;
+            onThoughtDelta?.(accumulatedThought);
+          }
+        } else if (delta.type === 'text') {
+          if (acc.type === 'unknown') {
+            acc.type = 'model_output';
+          }
+          acc.text += delta.text;
+        } else if (delta.type === 'arguments_delta') {
+          acc.type = 'function_call';
+          if (typeof delta.arguments === 'string') {
+            acc.argumentsRaw += delta.arguments;
+          }
+        }
+        break;
+      }
+
+      case 'step.stop': {
+        if (event.step_usage) {
+          usage = {
+            inputTokens: event.step_usage.total_input_tokens,
+            outputTokens: event.step_usage.total_output_tokens,
+            totalTokens: event.step_usage.total_tokens,
+          };
+        }
+        break;
+      }
+
+      case 'interaction.completed': {
+        if (event.interaction?.usage) {
+          usage = {
+            inputTokens: event.interaction.usage.total_input_tokens,
+            outputTokens: event.interaction.usage.total_output_tokens,
+            totalTokens: event.interaction.usage.total_tokens,
+          };
+        }
+        break;
+      }
+
+      case 'error': {
+        throw new Error(event.error?.message ?? 'Error recibido en el stream SSE de Gemini.');
+      }
+
+      default:
+        break;
+    }
+  }
+
+  const orderedSteps = Array.from(stepsByIndex.entries())
+    .sort(([a], [b]) => a - b)
+    .map(([, step]) => step);
+
+  const thoughtItems: LlmThoughtItem[] = [];
+  const toolCalls: AgentToolCall[] = [];
+  const textChunks: string[] = [];
+
+  for (const step of orderedSteps) {
+    if (step.type === 'thought') {
+      thoughtItems.push({
+        kind: 'thought',
+        ...(step.signature !== undefined ? { signature: step.signature } : {}),
+        ...(step.summaryParts.length > 0 ? { summary: step.summaryParts } : {}),
+      });
+    } else if (step.type === 'function_call' && step.id && step.name) {
+      toolCalls.push({
+        id: step.id,
+        name: step.name,
+        arguments: safeParseArgumentsJson(step.argumentsRaw, step.argumentsObj),
+      });
+    } else if (step.type === 'model_output' && step.text.length > 0) {
+      textChunks.push(step.text);
+    }
+  }
+
+  return {
+    text: textChunks.join(''),
+    toolCalls,
+    thoughtItems,
+    usage,
+  };
 }
 
 function toInteractionSteps(history: readonly LlmConversationItem[]): Interactions.Step[] {
@@ -125,37 +388,10 @@ function extractTextFromSteps(interaction: GeminiInteractionResponse): string {
   return chunks.join('');
 }
 
-function isTransientGeminiError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return /\b(429|500|503|504)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|try again later/i.test(
-    message,
-  );
-}
-
-const GEMINI_RETRY_DELAYS_MS = [1500, 3500] as const;
-const GEMINI_TURN_TIMEOUT_MS = 60_000;
-
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`Timeout (${Math.round(timeoutMs / 1000)}s) esperando respuesta de ${label}.`));
-    }, timeoutMs);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error: unknown) => {
-        clearTimeout(timer);
-        reject(error);
-      },
-    );
-  });
-}
-
 export class GeminiProvider implements LlmProvider {
   readonly name = 'gemini' as const;
   readonly defaultModel: string;
+  private readonly stallTimeoutMs: number;
   private readonly client: GeminiInteractionsClient;
 
   constructor(options: GeminiProviderOptions) {
@@ -165,16 +401,18 @@ export class GeminiProvider implements LlmProvider {
     }
 
     this.defaultModel = options.defaultModel ?? DEFAULT_GEMINI_MODEL;
+    this.stallTimeoutMs = options.stallTimeoutMs ?? GEMINI_STREAM_STALL_TIMEOUT_MS;
     this.client = options.client ?? new GoogleGenAI({ apiKey });
   }
 
   async generateTurn(request: LlmTurnRequest): Promise<LlmTurnResponse> {
     const model = request.model ?? this.defaultModel;
 
-    const params: GeminiCreateInteractionParams = {
+    const params: GeminiCreateInteractionParamsStreaming = {
       model,
       input: toInteractionSteps(request.history),
       store: false,
+      stream: true,
       ...(request.systemInstruction ? { system_instruction: request.systemInstruction } : {}),
       ...(request.tools && request.tools.length > 0
         ? {
@@ -203,20 +441,45 @@ export class GeminiProvider implements LlmProvider {
         : {}),
     };
 
-    let response: GeminiInteractionResponse | undefined;
     for (let attempt = 0; attempt <= GEMINI_RETRY_DELAYS_MS.length; attempt += 1) {
       try {
-        response = await withTimeout(
-          this.client.interactions.create(params),
-          GEMINI_TURN_TIMEOUT_MS,
-          `Gemini (${model})`,
-        );
-        break;
+        const result = await this.client.interactions.create(params);
+        if (isAsyncIterable<Interactions.InteractionSSEEvent>(result)) {
+          const streamed = await consumeGeminiStream(
+            result,
+            model,
+            request.onThoughtDelta,
+            this.stallTimeoutMs,
+          );
+          return {
+            provider: this.name,
+            model,
+            text: streamed.text,
+            toolCalls: streamed.toolCalls,
+            ...(streamed.thoughtItems.length > 0 ? { thoughtItems: streamed.thoughtItems } : {}),
+            usage: streamed.usage,
+          };
+        }
+
+        const thoughtItems = extractThoughtItems(result.steps);
+        return {
+          provider: this.name,
+          model,
+          text: extractTextFromSteps(result),
+          toolCalls: extractToolCalls(result.steps),
+          ...(thoughtItems.length > 0 ? { thoughtItems } : {}),
+          usage: result.usage
+            ? {
+                inputTokens: result.usage.total_input_tokens,
+                outputTokens: result.usage.total_output_tokens,
+                totalTokens: result.usage.total_tokens,
+              }
+            : undefined,
+        };
       } catch (error) {
         const delayMs = GEMINI_RETRY_DELAYS_MS[attempt];
         const message = error instanceof Error ? error.message : String(error);
-        const retryable = isTransientGeminiError(error) || /^Timeout \(/i.test(message);
-        if (delayMs === undefined || !retryable) {
+        if (delayMs === undefined || !isTransientGeminiError(error)) {
           throw error;
         }
         console.warn(
@@ -226,24 +489,6 @@ export class GeminiProvider implements LlmProvider {
       }
     }
 
-    if (!response) {
-      throw new Error('No se obtuvo respuesta de Gemini tras los reintentos.');
-    }
-
-    const thoughtItems = extractThoughtItems(response.steps);
-    return {
-      provider: this.name,
-      model,
-      text: extractTextFromSteps(response),
-      toolCalls: extractToolCalls(response.steps),
-      ...(thoughtItems.length > 0 ? { thoughtItems } : {}),
-      usage: response.usage
-        ? {
-            inputTokens: response.usage.total_input_tokens,
-            outputTokens: response.usage.total_output_tokens,
-            totalTokens: response.usage.total_tokens,
-          }
-        : undefined,
-    };
+    throw new Error('No se obtuvo respuesta de Gemini tras los reintentos.');
   }
 }

@@ -6,7 +6,8 @@ import {
   type ReasoningEffort,
 } from '@devpulse/shared';
 import { MaterialIcons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Badge } from './Badge';
 import { colors, radii, spacing, typography } from '../theme/tokens';
 
@@ -29,7 +30,17 @@ export function ModelEffortSelector({
 }: ModelEffortSelectorProps) {
   const providerOption = getLlmProviderOption(provider);
   const activeModel = getLlmModelOption(provider, modelId);
+  const isCustomModel = activeModel === undefined && modelId.trim().length > 0;
   const supportsEffort = activeModel?.supportsEffort === true;
+  const [customInput, setCustomInput] = useState(isCustomModel ? modelId : '');
+
+  const handleApplyCustomModel = () => {
+    const trimmed = customInput.trim();
+    if (trimmed.length === 0) {
+      return;
+    }
+    onChangeModel(trimmed);
+  };
 
   return (
     <View style={styles.root}>
@@ -82,6 +93,42 @@ export function ModelEffortSelector({
               </Pressable>
             );
           })}
+        </View>
+
+        {/* Modelo personalizado */}
+        <View style={styles.customBox}>
+          <View style={styles.customHeader}>
+            <Text style={styles.customLabel}>Otro modelo (ID exacto)</Text>
+            {isCustomModel ? <Badge label="Personalizado" variant="primaryTint" /> : null}
+          </View>
+          <View style={styles.customRow}>
+            <TextInput
+              value={customInput}
+              onChangeText={setCustomInput}
+              placeholder={`Ej: ${providerOption.defaultModel}`}
+              placeholderTextColor={colors.outline}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="done"
+              onSubmitEditing={handleApplyCustomModel}
+              style={styles.customInput}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Usar modelo personalizado"
+              disabled={customInput.trim().length === 0}
+              onPress={handleApplyCustomModel}
+              style={[
+                styles.customBtn,
+                customInput.trim().length === 0 ? styles.customBtnDisabled : null,
+              ]}
+            >
+              <Text style={styles.customBtnText}>Usar</Text>
+            </Pressable>
+          </View>
+          {isCustomModel ? (
+            <Text style={styles.modelId}>Activo: {modelId}</Text>
+          ) : null}
         </View>
       </View>
 
@@ -213,6 +260,49 @@ const styles = StyleSheet.create({
   modelId: {
     ...typography.monoSm,
     color: colors.onSurfaceMuted,
+  },
+  customBox: {
+    marginTop: spacing.xs,
+    gap: spacing.xs,
+  },
+  customHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  customLabel: {
+    ...typography.labelSm,
+    color: colors.onSurfaceMuted,
+  },
+  customRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  customInput: {
+    ...typography.monoSm,
+    color: colors.onSurface,
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  customBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+    backgroundColor: colors.primary,
+  },
+  customBtnDisabled: {
+    opacity: 0.45,
+  },
+  customBtnText: {
+    ...typography.labelSm,
+    color: colors.onPrimary,
   },
   effortRow: {
     flexDirection: 'row',

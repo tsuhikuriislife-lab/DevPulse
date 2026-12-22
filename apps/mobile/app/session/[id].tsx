@@ -287,8 +287,7 @@ export default function SessionContextScreen() {
             const hasFileChanges =
               (turn.filesChangedCount ?? 0) > 0 ||
               (turn.additions ?? 0) > 0 ||
-              (turn.deletions ?? 0) > 0 ||
-              Boolean(turn.commitSha);
+              (turn.deletions ?? 0) > 0;
 
             return (
               <Card key={turn.id} style={styles.agentCard}>
@@ -297,7 +296,7 @@ export default function SessionContextScreen() {
                     <MaterialIcons name="smart-toy" size={18} color={colors.primary} />
                     <Text style={styles.agentTitle}>Agente DevPulse</Text>
                   </View>
-                  {turn.commitSha ? (
+                  {hasFileChanges && turn.commitSha ? (
                     <View style={styles.shaPill}>
                       <Text style={styles.shaText}>{turn.commitSha}</Text>
                     </View>

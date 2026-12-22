@@ -362,10 +362,10 @@ export async function runAgentSession(
       }
     }
 
-    // 4. Asegurar verificación actualizada (build/lint/test) tras los últimos cambios
+    // 4. Asegurar verificación actualizada solo si se editaron archivos desde la última verificación
     let finalChecks: RunnerCheckPayload[];
-    if (latestChecks && !editedSinceLastVerification) {
-      finalChecks = latestChecks;
+    if (!editedSinceLastVerification) {
+      finalChecks = latestChecks ?? [];
     } else {
       await reportProgress({
         kind: 'verification',

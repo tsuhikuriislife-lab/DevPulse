@@ -117,13 +117,10 @@ export async function commitAndPushWorkBranch(
 
   const statusOutput = await runGit(options.workspaceRoot, ['status', '--porcelain']);
   if (statusOutput.length === 0) {
-    const headSha = await runGit(options.workspaceRoot, ['rev-parse', '--short=7', 'HEAD']).catch(
-      () => null,
-    );
     return {
       committed: false,
       pushed: false,
-      commitSha: headSha,
+      commitSha: null,
       stats: { filesChangedCount: 0, additions: 0, deletions: 0 },
     };
   }

@@ -152,6 +152,7 @@ export const runs = pgTable(
     additions: integer('additions').notNull().default(0),
     deletions: integer('deletions').notNull().default(0),
     summary: text('summary'),
+    progressLog: text('progress_log'),
     startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },

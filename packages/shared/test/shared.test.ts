@@ -6,8 +6,10 @@ import {
   MergePrRequestSchema,
   PRESERVE_BRANCH_AFTER_MERGE,
   REASONING_EFFORT_OPTIONS,
+  RunActivityEventSchema,
   RunnerCallbackPayloadSchema,
   RunnerContextPackageSchema,
+  RunnerProgressPayloadSchema,
   canTransitionSessionStatus,
   deriveSessionStatusAfterRun,
   getDefaultEffortForModel,
@@ -151,5 +153,25 @@ describe('API and Runner Zod schemas', () => {
     expect(getDefaultEffortForModel('gemini', 'gemini-3.5-pro')).toBe('high');
     expect(getDefaultEffortForModel('gemini', 'gemini-3.5-flash')).toBe('low');
     expect(getDefaultEffortForModel('openai', 'gpt-4.1')).toBe('medium');
+  });
+
+  it('validates RunActivityEvent and RunnerProgressPayload schemas', () => {
+    const event = RunActivityEventSchema.parse({
+      kind: 'tool',
+      step: 2,
+      maxSteps: 15,
+      label: 'Leyendo src/index.ts',
+      detail: 'Completado en 14ms',
+      timestamp: '2026-12-22T01:00:00.000Z',
+    });
+    expect(event.kind).toBe('tool');
+
+    const progress = RunnerProgressPayloadSchema.parse({
+      sessionId: validUuid,
+      runId: validUuid,
+      ghRunId: '123456',
+      event,
+    });
+    expect(progress.event.label).toBe('Leyendo src/index.ts');
   });
 });

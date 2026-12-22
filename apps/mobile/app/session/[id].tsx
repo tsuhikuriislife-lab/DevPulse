@@ -3,6 +3,8 @@ import {
   getDefaultEffortForModel,
   getLlmModelOption,
   type ReasoningEffort,
+  type RunActivityEvent,
+  type RunEventKind,
   type SessionStatus,
 } from '@devpulse/shared';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -50,6 +52,34 @@ function getBadgeForSession(status: SessionStatus): { label: string; variant: Ba
   }
 }
 
+function formatEventTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  const ss = String(date.getSeconds()).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+function getEventIcon(kind: RunEventKind): keyof typeof MaterialIcons.glyphMap {
+  switch (kind) {
+    case 'thought':
+      return 'psychology';
+    case 'tool':
+      return 'build';
+    case 'verification':
+      return 'verified';
+    case 'git':
+      return 'cloud-upload';
+    case 'error':
+      return 'error-outline';
+    case 'step':
+      return 'bolt';
+  }
+}
+
 export default function SessionContextScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -83,7 +113,7 @@ export default function SessionContextScreen() {
     }
     const intervalId = setInterval(() => {
       void refreshSessionDetail(sessionId).catch(() => undefined);
-    }, 3500);
+    }, 2500);
     return () => clearInterval(intervalId);
   }, [isRunning, refreshSessionDetail, sessionId]);
 
@@ -93,6 +123,7 @@ export default function SessionContextScreen() {
   }, [sessionId]);
 
   const turnsCount = session?.turns.length ?? 0;
+  const liveActivityCount = session?.liveActivity?.length ?? 0;
   useEffect(() => {
     if (turnsCount === 0) {
       return;
@@ -106,6 +137,15 @@ export default function SessionContextScreen() {
       prevTurnCountRef.current = turnsCount;
     }
   }, [turnsCount]);
+
+  useEffect(() => {
+    if (!isRunning || liveActivityCount === 0) {
+      return;
+    }
+    requestAnimationFrame(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    });
+  }, [isRunning, liveActivityCount]);
 
   if (!session) {
     return null;
@@ -300,17 +340,87 @@ export default function SessionContextScreen() {
           })}
 
           {session.status === 'running' ? (
-            <View style={styles.runningBanner}>
-              <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
-              <View style={styles.runningTextCol}>
-                <Text style={styles.runningTitle}>
-                  Analizando y corriendo tests en GitHub Actions...
-                </Text>
-                <Text style={styles.runningMeta}>
-                  workflow: {session.runningWorkflow ?? 'devpulse-ci.yml'}
-                </Text>
-              </View>
-            </View>
+            (() => {
+              const events: readonly RunActivityEvent[] = session.liveActivity ?? [];
+              const latestEvent = events.at(-1);
+              const recentEvents = events.slice(-6);
+              const latestThought = [...events]
+                .reverse()
+                .find((ev) => ev.kind === 'thought' && ev.detail && ev.detail.trim().length > 0);
+              const stepBadge =
+                latestEvent?.step && latestEvent.maxSteps
+                  ? `Paso ${latestEvent.step}/${latestEvent.maxSteps}`
+                  : null;
+
+              return (
+                <View style={styles.liveCard}>
+                  <View style={styles.liveHeader}>
+                    <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
+                    <View style={styles.runningTextCol}>
+                      <Text style={styles.runningTitle} numberOfLines={2}>
+                        {latestEvent?.label ?? 'Iniciando agente en GitHub Actions...'}
+                      </Text>
+                      <Text style={styles.runningMeta}>
+                        {latestEvent
+                          ? `Última actividad: ${formatEventTime(latestEvent.timestamp)}`
+                          : `workflow: ${session.runningWorkflow ?? 'devpulse.yml'}`}
+                      </Text>
+                    </View>
+                    {stepBadge ? (
+                      <View style={styles.liveStepPill}>
+                        <Text style={styles.liveStepText}>{stepBadge}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  {latestThought?.detail ? (
+                    <View style={styles.reasoningBox}>
+                      <View style={styles.reasoningHeader}>
+                        <MaterialIcons name="psychology" size={14} color={colors.primary} />
+                        <Text style={styles.reasoningLabel}>Razonamiento</Text>
+                      </View>
+                      <Text style={styles.reasoningText}>{latestThought.detail}</Text>
+                    </View>
+                  ) : null}
+
+                  {recentEvents.length > 0 ? (
+                    <View style={styles.timeline}>
+                      {recentEvents.map((ev, idx) => (
+                        <View key={`${ev.timestamp}-${idx}`} style={styles.timelineRow}>
+                          <MaterialIcons
+                            name={getEventIcon(ev.kind)}
+                            size={14}
+                            color={
+                              ev.kind === 'error'
+                                ? colors.error
+                                : ev.kind === 'thought'
+                                  ? colors.primary
+                                  : colors.onSecondaryContainer
+                            }
+                            style={styles.timelineIcon}
+                          />
+                          <View style={styles.timelineContent}>
+                            <Text style={styles.timelineLabel} numberOfLines={2}>
+                              {ev.label}
+                            </Text>
+                            {ev.detail && ev.kind !== 'thought' ? (
+                              <Text style={styles.timelineDetail} numberOfLines={2}>
+                                {ev.detail}
+                              </Text>
+                            ) : null}
+                          </View>
+                          <Text style={styles.timelineTime}>{formatEventTime(ev.timestamp)}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Text style={styles.waitingHint}>
+                      Preparando el entorno en GitHub Actions y descargando el repositorio...
+                    </Text>
+                  )}
+                </View>
+              );
+            })()
           ) : null}
 
           {/* Acción de respaldo manual (regla #10 de CLAUDE.md) */}
@@ -575,15 +685,18 @@ const styles = StyleSheet.create({
     ...typography.labelMd,
     color: colors.secondary,
   },
-  runningBanner: {
+  liveCard: {
     backgroundColor: colors.secondaryContainer,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     borderRadius: radii.lg,
     padding: spacing.md,
+    gap: spacing.sm + 2,
+  },
+  liveHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm + 2,
   },
   runningTextCol: {
     flex: 1,
@@ -596,6 +709,81 @@ const styles = StyleSheet.create({
   runningMeta: {
     ...typography.monoSm,
     color: colors.onSecondaryContainer,
+    opacity: 0.85,
+  },
+  liveStepPill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radii.full,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+  },
+  liveStepText: {
+    ...typography.monoSm,
+    color: colors.onSurface,
+    fontSize: 11,
+  },
+  reasoningBox: {
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    padding: spacing.sm + 2,
+    gap: spacing.xs,
+  },
+  reasoningHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  reasoningLabel: {
+    ...typography.labelSm,
+    color: colors.primary,
+  },
+  reasoningText: {
+    ...typography.bodySm,
+    color: colors.onSurface,
+  },
+  timeline: {
+    borderTopWidth: 1,
+    borderTopColor: colors.outlineVariant,
+    paddingTop: spacing.sm,
+    gap: spacing.xs + 2,
+  },
+  timelineRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.xs + 2,
+  },
+  timelineIcon: {
+    marginTop: 2,
+  },
+  timelineContent: {
+    flex: 1,
+    gap: 1,
+  },
+  timelineLabel: {
+    ...typography.labelSm,
+    color: colors.onSecondaryContainer,
+  },
+  timelineDetail: {
+    ...typography.bodySm,
+    color: colors.onSecondaryContainer,
+    opacity: 0.8,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  timelineTime: {
+    ...typography.monoSm,
+    color: colors.onSecondaryContainer,
+    opacity: 0.75,
+    fontSize: 11,
+  },
+  waitingHint: {
+    ...typography.bodySm,
+    color: colors.onSecondaryContainer,
+    opacity: 0.9,
   },
   copyContextBtn: {
     alignSelf: 'center',

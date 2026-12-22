@@ -1,11 +1,14 @@
 import {
   ReasoningEffortSchema,
+  RunActivityEventSchema,
   deriveSessionStatusAfterRun,
   type CheckResult,
   type Message,
   type Repository,
   type Run,
+  type RunActivityEvent,
   type RunnerCallbackPayload,
+  type RunnerProgressPayload,
   type Session,
   type SessionFilter,
   type SessionStatus,
@@ -98,6 +101,28 @@ function mapMessageRow(row: typeof messages.$inferSelect): Message {
   };
 }
 
+function parseProgressLog(raw: string | null): RunActivityEvent[] {
+  if (!raw) {
+    return [];
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    const items: RunActivityEvent[] = [];
+    for (const entry of parsed) {
+      const checked = RunActivityEventSchema.safeParse(entry);
+      if (checked.success) {
+        items.push(checked.data);
+      }
+    }
+    return items;
+  } catch {
+    return [];
+  }
+}
+
 function mapRunRow(row: typeof runs.$inferSelect): Run {
   return {
     id: row.id,
@@ -112,6 +137,7 @@ function mapRunRow(row: typeof runs.$inferSelect): Run {
     summary: row.summary,
     startedAt: row.startedAt ? row.startedAt.toISOString() : null,
     finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,
+    progressLog: parseProgressLog(row.progressLog),
   };
 }
 
@@ -557,6 +583,30 @@ export class DrizzleDataStore implements DataStore {
       messages: messageRows.map(mapMessageRow),
       lastRunChecks: prevCheckRows.map(mapCheckRow),
     };
+  }
+
+  async appendRunProgress(payload: RunnerProgressPayload): Promise<boolean> {
+    const [runRow] = await this.db
+      .select()
+      .from(runs)
+      .where(and(eq(runs.id, payload.runId), eq(runs.sessionId, payload.sessionId)))
+      .limit(1);
+
+    if (!runRow) {
+      return false;
+    }
+
+    const nextEvents = [...parseProgressLog(runRow.progressLog), payload.event].slice(-40);
+    await this.db
+      .update(runs)
+      .set({
+        progressLog: JSON.stringify(nextEvents),
+        status: runRow.status === 'queued' ? 'running' : runRow.status,
+        ghRunId: payload.ghRunId ?? runRow.ghRunId,
+      })
+      .where(eq(runs.id, runRow.id));
+
+    return true;
   }
 
   async completeRunFromCallback(

@@ -2,8 +2,10 @@ import { createHmac } from 'node:crypto';
 import {
   RunnerCallbackPayloadSchema,
   RunnerContextPackageSchema,
+  RunnerProgressPayloadSchema,
   type RunnerCallbackPayload,
   type RunnerContextPackage,
+  type RunnerProgressPayload,
 } from '@devpulse/shared';
 
 export function signRunnerHmac(payload: string | Buffer, secret: string): string {
@@ -42,6 +44,42 @@ export async function sendSignedCallback(
   if (!response.ok) {
     throw new Error(
       `El backend rechazó el callback HMAC (HTTP ${response.status}): ${body.slice(0, 300)}`,
+    );
+  }
+
+  return { status: response.status, body };
+}
+
+export interface SendProgressOptions {
+  readonly callbackUrl: string;
+  readonly hmacSecret: string;
+  readonly payload: RunnerProgressPayload;
+  readonly fetchFn?: typeof fetch;
+}
+
+export async function sendSignedProgress(
+  options: SendProgressOptions,
+): Promise<{ readonly status: number; readonly body: string }> {
+  const validated = RunnerProgressPayloadSchema.parse(options.payload);
+  const rawBody = JSON.stringify(validated);
+  const signature = signRunnerHmac(rawBody, options.hmacSecret);
+  const fetchFn = options.fetchFn ?? fetch;
+  const progressUrl = `${options.callbackUrl.replace(/\/$/, '')}/progress`;
+
+  const response = await fetchFn(progressUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-devpulse-signature': signature,
+    },
+    body: rawBody,
+    signal: AbortSignal.timeout(5000),
+  });
+
+  const body = await response.text().catch(() => '');
+  if (!response.ok) {
+    throw new Error(
+      `El backend rechazó el progreso HMAC (HTTP ${response.status}): ${body.slice(0, 200)}`,
     );
   }
 

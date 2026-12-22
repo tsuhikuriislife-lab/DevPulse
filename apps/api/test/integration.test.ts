@@ -354,6 +354,54 @@ describe('Phase 1 Backend Integration (Multi-tenant, Security, Lifecycle)', () =
     expect(ctxJson.contextPackage.workBranch).toBe('feat/filtro-fechas');
     expect(ctxJson.contextPackage.objective).toContain('filtro por rango de fechas');
 
+    // Progreso en tiempo real (HMAC inválido -> 401, válido -> 200 y visible en GET /sessions/:id)
+    const progressRaw = JSON.stringify({
+      sessionId,
+      runId: firstRunId,
+      ghRunId: 'gh-9001',
+      event: {
+        kind: 'thought',
+        step: 1,
+        maxSteps: 15,
+        label: 'Respuesta en 2.1s · 1 herramienta',
+        detail: 'Analizando src/validators/dateRange.ts antes de editar.',
+        timestamp: '2026-12-21T22:02:00.000Z',
+      },
+    });
+    const badProgressRes = await app.inject({
+      method: 'POST',
+      url: '/webhooks/github-actions/progress',
+      headers: {
+        'content-type': 'application/json',
+        'x-devpulse-signature': 'sha256=invalid',
+      },
+      payload: progressRaw,
+    });
+    expect(badProgressRes.statusCode).toBe(401);
+
+    const okProgressRes = await app.inject({
+      method: 'POST',
+      url: '/webhooks/github-actions/progress',
+      headers: {
+        'content-type': 'application/json',
+        'x-devpulse-signature': signHmacSha256(progressRaw, env.webhookHmacSecret),
+      },
+      payload: progressRaw,
+    });
+    expect(okProgressRes.statusCode).toBe(200);
+
+    const detailWithProgress = await app.inject({
+      method: 'GET',
+      url: `/sessions/${sessionId}`,
+      headers: { authorization: `Bearer ${mateoToken}` },
+    });
+    expect(detailWithProgress.statusCode).toBe(200);
+    const detailJson = detailWithProgress.json() as {
+      runs: Array<{ progressLog?: Array<{ label: string; detail?: string | null }> }>;
+    };
+    expect(detailJson.runs[0]?.progressLog).toHaveLength(1);
+    expect(detailJson.runs[0]?.progressLog?.[0]?.label).toBe('Respuesta en 2.1s · 1 herramienta');
+
     // Callback HMAC inválido rechazado con 401
     const callbackPayload = {
       sessionId,

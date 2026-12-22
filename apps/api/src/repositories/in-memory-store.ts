@@ -6,6 +6,7 @@ import {
   type Repository,
   type Run,
   type RunnerCallbackPayload,
+  type RunnerProgressPayload,
   type Session,
   type SessionFilter,
 } from '@devpulse/shared';
@@ -315,6 +316,7 @@ export class InMemoryDataStore implements DataStore {
       summary: null,
       startedAt: new Date().toISOString(),
       finishedAt: null,
+      progressLog: [],
     };
     this.runsMap.set(run.id, run);
     return run;
@@ -373,6 +375,21 @@ export class InMemoryDataStore implements DataStore {
       messages: sessionMessages,
       lastRunChecks,
     };
+  }
+
+  async appendRunProgress(payload: RunnerProgressPayload): Promise<boolean> {
+    const run = this.runsMap.get(payload.runId);
+    if (!run || run.sessionId !== payload.sessionId) {
+      return false;
+    }
+    const nextEvents = [...(run.progressLog ?? []), payload.event].slice(-40);
+    this.runsMap.set(run.id, {
+      ...run,
+      progressLog: nextEvents,
+      status: run.status === 'queued' ? 'running' : run.status,
+      ghRunId: payload.ghRunId ?? run.ghRunId,
+    });
+    return true;
   }
 
   async completeRunFromCallback(

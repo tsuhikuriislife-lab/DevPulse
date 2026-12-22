@@ -1,4 +1,4 @@
-import { RunnerCallbackPayloadSchema } from '@devpulse/shared';
+import { RunnerCallbackPayloadSchema, RunnerProgressPayloadSchema } from '@devpulse/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppEnv } from '../config/env.js';
@@ -86,6 +86,24 @@ export async function registerWebhookRoutes(
       });
 
       return { contextPackage };
+    });
+
+    scopedApp.post('/webhooks/github-actions/progress', async (request) => {
+      const signatureHeader = request.headers['x-devpulse-signature'];
+      const signature = Array.isArray(signatureHeader) ? signatureHeader[0] : signatureHeader;
+      const rawBody = request.rawBody ?? Buffer.from(JSON.stringify(request.body ?? {}));
+
+      if (!verifyHmacSha256(rawBody, signature, deps.env.webhookHmacSecret)) {
+        throw new HttpError(401, 'invalid_hmac_signature', 'Firma HMAC-SHA256 inválida.');
+      }
+
+      const payload = RunnerProgressPayloadSchema.parse(request.body);
+      const ok = await deps.store.appendRunProgress(payload);
+      if (!ok) {
+        throw new HttpError(404, 'run_not_found', 'Sesión o ejecución no encontrada para el progreso.');
+      }
+
+      return { ok: true };
     });
 
     scopedApp.post('/webhooks/github-actions', async (request) => {

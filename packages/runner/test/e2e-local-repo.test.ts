@@ -172,13 +172,20 @@ describe('E2E local repository runner execution', () => {
     };
 
     const capturedCallbacks: Array<{ url: string; signature: string | null; rawBody: string }> = [];
+    const capturedProgress: Array<{ url: string; signature: string | null; rawBody: string }> = [];
     const mockFetch = vi.fn<typeof fetch>(async (url, init) => {
+      const urlStr = String(url);
       const headers = new Headers(init?.headers);
-      capturedCallbacks.push({
-        url: String(url),
+      const entry = {
+        url: urlStr,
         signature: headers.get('x-devpulse-signature'),
         rawBody: String(init?.body ?? ''),
-      });
+      };
+      if (urlStr.endsWith('/progress')) {
+        capturedProgress.push(entry);
+      } else {
+        capturedCallbacks.push(entry);
+      }
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     });
 
@@ -235,7 +242,11 @@ describe('E2E local repository runner execution', () => {
     expect(remoteMainSha).toBe(initialMainSha);
     expect(remoteWorkSha).toBe(result.callbackPayload.commitSha);
 
-    // Verificar firma HMAC-SHA256 exacta del callback
+    // Verificar firma HMAC-SHA256 exacta del callback final y de los eventos de progreso
+    expect(capturedProgress.length).toBeGreaterThanOrEqual(5);
+    expect(capturedProgress[0]!.signature).toBe(
+      signRunnerHmac(capturedProgress[0]!.rawBody, hmacSecret),
+    );
     expect(capturedCallbacks).toHaveLength(1);
     const cb = capturedCallbacks[0]!;
     expect(cb.signature).toBe(signRunnerHmac(cb.rawBody, hmacSecret));

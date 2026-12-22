@@ -75,6 +75,7 @@ export function mapApiSessionSummaryToUi(
     runningWorkflow: session.status === 'running' ? 'devpulse.yml' : undefined,
     llmModel: session.llmModel ?? existing?.llmModel,
     reasoningEffort: session.reasoningEffort ?? existing?.reasoningEffort,
+    liveActivity: existing?.liveActivity ?? [],
   };
 }
 
@@ -170,5 +171,6 @@ export function mapApiSessionDetailToUi(
     runningWorkflow: detail.session.status === 'running' ? 'devpulse.yml' : undefined,
     llmModel: detail.session.llmModel ?? undefined,
     reasoningEffort: detail.session.reasoningEffort ?? undefined,
+    liveActivity: latestRun?.progressLog ?? [],
   };
 }

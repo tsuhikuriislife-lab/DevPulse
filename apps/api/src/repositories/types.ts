@@ -8,6 +8,7 @@ import type {
   Repository,
   Run,
   RunnerCallbackPayload,
+  RunnerProgressPayload,
   Session,
   SessionFilter,
   SessionStatus,
@@ -143,6 +144,8 @@ export interface DataStore {
     readonly messages: readonly Message[];
     readonly lastRunChecks: readonly CheckResult[];
   } | null>;
+
+  appendRunProgress(payload: RunnerProgressPayload): Promise<boolean>;
 
   completeRunFromCallback(payload: RunnerCallbackPayload): Promise<CallbackCompletionResult | null>;
 }

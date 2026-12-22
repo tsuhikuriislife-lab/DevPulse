@@ -8,6 +8,7 @@ import {
   ReasoningEffortSchema,
   RunStatusSchema,
 } from '../enums.js';
+import { RunActivityEventSchema } from './domain.js';
 
 export const RunnerCheckPayloadSchema = z.object({
   name: CheckNameSchema,
@@ -68,3 +69,11 @@ export const RunnerCallbackPayloadSchema = z.object({
   finishedAt: z.iso.datetime(),
 });
 export type RunnerCallbackPayload = z.infer<typeof RunnerCallbackPayloadSchema>;
+
+export const RunnerProgressPayloadSchema = z.object({
+  sessionId: z.uuid(),
+  runId: z.uuid(),
+  ghRunId: z.string().min(1).nullable().optional(),
+  event: RunActivityEventSchema,
+});
+export type RunnerProgressPayload = z.infer<typeof RunnerProgressPayloadSchema>;

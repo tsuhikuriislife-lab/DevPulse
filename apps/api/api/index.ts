@@ -22,6 +22,7 @@ async function runMigrationsIfPresent(db: ReturnType<typeof createDatabaseConnec
   }
   await db.execute(sql`ALTER TABLE sessions ADD COLUMN IF NOT EXISTS llm_model text`);
   await db.execute(sql`ALTER TABLE sessions ADD COLUMN IF NOT EXISTS reasoning_effort text`);
+  await db.execute(sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS progress_log text`);
 }
 
 async function getFastifyApp(): Promise<FastifyInstance> {

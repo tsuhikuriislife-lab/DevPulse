@@ -53,6 +53,27 @@ export const CheckResultSchema = z.object({
 });
 export type CheckResult = z.infer<typeof CheckResultSchema>;
 
+export const RUN_EVENT_KINDS = [
+  'step',
+  'thought',
+  'tool',
+  'verification',
+  'git',
+  'error',
+] as const;
+export const RunEventKindSchema = z.enum(RUN_EVENT_KINDS);
+export type RunEventKind = z.infer<typeof RunEventKindSchema>;
+
+export const RunActivityEventSchema = z.object({
+  kind: RunEventKindSchema,
+  step: z.number().int().positive().optional(),
+  maxSteps: z.number().int().positive().optional(),
+  label: z.string().min(1).max(240),
+  detail: z.string().max(1200).nullable().optional(),
+  timestamp: IsoDateTimeSchema,
+});
+export type RunActivityEvent = z.infer<typeof RunActivityEventSchema>;
+
 export const RunSchema = z.object({
   id: z.uuid(),
   sessionId: z.uuid(),
@@ -67,6 +88,7 @@ export const RunSchema = z.object({
   startedAt: IsoDateTimeSchema.nullable(),
   finishedAt: IsoDateTimeSchema.nullable(),
   checks: z.array(CheckResultSchema).optional(),
+  progressLog: z.array(RunActivityEventSchema).optional(),
 });
 export type Run = z.infer<typeof RunSchema>;
 

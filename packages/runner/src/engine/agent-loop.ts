@@ -1,11 +1,12 @@
 import {
   RunnerCallbackPayloadSchema,
   RunnerContextPackageSchema,
+  type RunActivityEvent,
   type RunnerCallbackPayload,
   type RunnerCheckPayload,
   type RunnerContextPackage,
 } from '@devpulse/shared';
-import { sendSignedCallback } from '../callback/callback-client.js';
+import { sendSignedCallback, sendSignedProgress } from '../callback/callback-client.js';
 import { commitAndPushWorkBranch, ensureSafeWorkBranch } from '../git/git-ops.js';
 import {
   buildAgentSystemPrompt,
@@ -13,12 +14,75 @@ import {
   loadRepositoryGuidelines,
   parseFinalAgentResponse,
 } from '../prompt/system-prompt.js';
-import type { LlmConversationItem, LlmProvider } from '../providers/types.js';
+import type { LlmConversationItem, LlmProvider, LlmThoughtItem } from '../providers/types.js';
 import { AGENT_TOOL_DEFINITIONS, executeRepoTool } from '../tools/repo-tools.js';
 import { runRepositoryVerification } from '../tools/verifier.js';
 
 const DEFAULT_RUNNER_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_TOOL_OUTPUT_CHARS = 12_000;
+const MAX_PROGRESS_DETAIL_CHARS = 600;
+
+function truncateDetail(raw: string): string {
+  const clean = raw.trim();
+  if (clean.length <= MAX_PROGRESS_DETAIL_CHARS) {
+    return clean;
+  }
+  return `${clean.slice(0, MAX_PROGRESS_DETAIL_CHARS - 1)}…`;
+}
+
+function extractThoughtSummaryText(thoughtItems: readonly LlmThoughtItem[] | undefined): string {
+  if (!thoughtItems || thoughtItems.length === 0) {
+    return '';
+  }
+  const chunks: string[] = [];
+  for (const item of thoughtItems) {
+    if (!item.summary) {
+      continue;
+    }
+    for (const part of item.summary) {
+      if (
+        part &&
+        typeof part === 'object' &&
+        'type' in part &&
+        (part as { type?: unknown }).type === 'text' &&
+        'text' in part &&
+        typeof (part as { text?: unknown }).text === 'string'
+      ) {
+        chunks.push((part as { text: string }).text.trim());
+      }
+    }
+  }
+  return truncateDetail(chunks.join('\n'));
+}
+
+function formatToolLabel(toolName: string, args: Record<string, unknown>): string {
+  switch (toolName) {
+    case 'list_files': {
+      const dir = typeof args.directory === 'string' && args.directory.trim() ? args.directory.trim() : '.';
+      return `Listando archivos (${dir})`;
+    }
+    case 'search_text': {
+      const query = typeof args.query === 'string' ? args.query.trim().slice(0, 48) : '';
+      return `Buscando "${query}"`;
+    }
+    case 'read_file': {
+      const target = typeof args.path === 'string' ? args.path.trim() : '';
+      return `Leyendo ${target || 'archivo'}`;
+    }
+    case 'write_file': {
+      const target = typeof args.path === 'string' ? args.path.trim() : '';
+      return `Escribiendo ${target || 'archivo'}`;
+    }
+    case 'replace_in_file': {
+      const target = typeof args.path === 'string' ? args.path.trim() : '';
+      return `Editando ${target || 'archivo'}`;
+    }
+    case 'run_verification':
+      return 'Ejecutando verificación (build/lint/test)';
+    default:
+      return `Ejecutando herramienta ${toolName}`;
+  }
+}
 
 export interface RunAgentSessionOptions {
   readonly workspaceRoot: string;
@@ -63,6 +127,8 @@ export async function runAgentSession(
   let editedSinceLastVerification = false;
   let lastAssistantText = '';
 
+  const resolvedGhRunId = options.ghRunId ?? process.env.GITHUB_RUN_ID ?? null;
+
   const dispatchCallbackIfConfigured = async (
     payload: RunnerCallbackPayload,
   ): Promise<boolean> => {
@@ -78,6 +144,36 @@ export async function runAgentSession(
     return true;
   };
 
+  const reportProgress = async (
+    eventInput: Omit<RunActivityEvent, 'timestamp'>,
+  ): Promise<void> => {
+    const event: RunActivityEvent = {
+      ...eventInput,
+      timestamp: new Date().toISOString(),
+    };
+    const detailSuffix = event.detail ? ` — ${event.detail.replace(/\s+/g, ' ').slice(0, 160)}` : '';
+    log(`${event.label}${detailSuffix}`);
+
+    if (!options.callbackUrl || !options.hmacSecret) {
+      return;
+    }
+    try {
+      await sendSignedProgress({
+        callbackUrl: options.callbackUrl,
+        hmacSecret: options.hmacSecret,
+        payload: {
+          sessionId: context.sessionId,
+          runId: context.runId,
+          ghRunId: resolvedGhRunId,
+          event,
+        },
+        fetchFn: options.fetchFn,
+      });
+    } catch {
+      // Telemetría de progreso best-effort: nunca debe abortar la ejecución del agente.
+    }
+  };
+
   try {
     // 1. Verificar que estamos en una rama de trabajo segura (nunca main/master/baseBranch)
     const activeBranch = await ensureSafeWorkBranch(
@@ -85,32 +181,48 @@ export async function runAgentSession(
       context.baseBranch,
       context.workBranch,
     );
-    log(`Rama de trabajo verificada: ${activeBranch}`);
 
     // 2. Leer guías del repo objetivo (AGENTS.md, CLAUDE.md, README.md)
     const guidelines = loadRepositoryGuidelines(options.workspaceRoot);
     guidelinesRead = guidelines.filesRead;
-    if (guidelinesRead.length > 0) {
-      log(`Guías cargadas del repositorio: ${guidelinesRead.join(', ')}`);
-    }
+    await reportProgress({
+      kind: 'step',
+      label: `Rama ${activeBranch} verificada`,
+      detail:
+        guidelinesRead.length > 0
+          ? `Guías leídas: ${guidelinesRead.join(', ')}`
+          : null,
+    });
 
     const systemInstruction = buildAgentSystemPrompt(context, guidelines);
     const history: LlmConversationItem[] = [
       { kind: 'user', text: buildInitialUserPrompt(context) },
     ];
 
+    const activeModelName = context.llmModel ?? options.provider.defaultModel;
+
     // 3. Bucle agéntico acotado por pasos y timeout
     for (let step = 1; step <= context.maxAgentSteps; step += 1) {
       if (Date.now() > deadline) {
-        log('Tiempo máximo de ejecución alcanzado; cerrando ciclo del agente.');
+        await reportProgress({
+          kind: 'step',
+          step,
+          maxSteps: context.maxAgentSteps,
+          label: 'Tiempo máximo alcanzado; cerrando ciclo del agente',
+        });
         break;
       }
 
       stepsExecuted = step;
-      log(
-        `Paso ${step}/${context.maxAgentSteps} (${options.provider.name}:${context.llmModel ?? options.provider.defaultModel}${context.reasoningEffort ? ` · esfuerzo=${context.reasoningEffort}` : ''})`,
-      );
+      await reportProgress({
+        kind: 'step',
+        step,
+        maxSteps: context.maxAgentSteps,
+        label: `Paso ${step}/${context.maxAgentSteps} · Consultando ${activeModelName}`,
+        detail: `${options.provider.name}${context.reasoningEffort ? ` · esfuerzo ${context.reasoningEffort}` : ''}`,
+      });
 
+      const turnStartMs = Date.now();
       const response = await options.provider.generateTurn({
         model: context.llmModel,
         reasoningEffort: context.reasoningEffort,
@@ -118,6 +230,26 @@ export async function runAgentSession(
         history,
         tools: AGENT_TOOL_DEFINITIONS,
         temperature: 0.2,
+      });
+      const turnDurationMs = Date.now() - turnStartMs;
+
+      const thoughtSummary = extractThoughtSummaryText(response.thoughtItems);
+      const intermediateText =
+        response.toolCalls.length > 0 && response.text.trim().length > 0
+          ? truncateDetail(response.text)
+          : '';
+      const reasoningDetail = thoughtSummary || intermediateText || null;
+
+      await reportProgress({
+        kind: 'thought',
+        step,
+        maxSteps: context.maxAgentSteps,
+        label: `Respuesta en ${(turnDurationMs / 1000).toFixed(1)}s${
+          response.toolCalls.length > 0
+            ? ` · ${response.toolCalls.length} ${response.toolCalls.length === 1 ? 'herramienta' : 'herramientas'}`
+            : ' · respuesta final'
+        }`,
+        detail: reasoningDetail,
       });
 
       if (response.thoughtItems && response.thoughtItems.length > 0) {
@@ -138,7 +270,9 @@ export async function runAgentSession(
       for (const toolCall of response.toolCalls) {
         history.push({ kind: 'tool_call', call: toolCall });
 
+        const toolStartMs = Date.now();
         let serializedResult: string;
+        let toolError: string | null = null;
         try {
           if (toolCall.name === 'write_file' || toolCall.name === 'replace_in_file') {
             editedSinceLastVerification = true;
@@ -153,8 +287,20 @@ export async function runAgentSession(
           });
         } catch (error) {
           const errMessage = error instanceof Error ? error.message : String(error);
+          toolError = errMessage;
           serializedResult = JSON.stringify({ error: errMessage });
         }
+        const toolDurationMs = Date.now() - toolStartMs;
+
+        await reportProgress({
+          kind: 'tool',
+          step,
+          maxSteps: context.maxAgentSteps,
+          label: formatToolLabel(toolCall.name, toolCall.arguments),
+          detail: toolError
+            ? `Error tras ${toolDurationMs}ms: ${truncateDetail(toolError)}`
+            : `Completado en ${toolDurationMs}ms`,
+        });
 
         history.push({
           kind: 'tool_result',
@@ -166,15 +312,25 @@ export async function runAgentSession(
     }
 
     // 4. Asegurar verificación actualizada (build/lint/test) tras los últimos cambios
-    const finalChecks: RunnerCheckPayload[] =
-      latestChecks && !editedSinceLastVerification
-        ? latestChecks
-        : await runRepositoryVerification({
-            workspaceRoot: options.workspaceRoot,
-            timeoutMs: options.commandTimeoutMs,
-          });
+    let finalChecks: RunnerCheckPayload[];
+    if (latestChecks && !editedSinceLastVerification) {
+      finalChecks = latestChecks;
+    } else {
+      await reportProgress({
+        kind: 'verification',
+        label: 'Ejecutando verificación final (build, lint y tests)',
+      });
+      finalChecks = await runRepositoryVerification({
+        workspaceRoot: options.workspaceRoot,
+        timeoutMs: options.commandTimeoutMs,
+      });
+    }
 
     // 5. Parsear resumen estructurado y ejecutar commit + push seguro a workBranch (SIN abrir PR)
+    await reportProgress({
+      kind: 'git',
+      label: `Guardando commit y subiendo cambios a ${activeBranch}`,
+    });
     const parsedSummary = parseFinalAgentResponse(lastAssistantText, activeBranch);
     const gitResult = await commitAndPushWorkBranch({
       workspaceRoot: options.workspaceRoot,
@@ -188,7 +344,7 @@ export async function runAgentSession(
     const callbackPayload = RunnerCallbackPayloadSchema.parse({
       sessionId: context.sessionId,
       runId: context.runId,
-      ghRunId: options.ghRunId ?? process.env.GITHUB_RUN_ID ?? null,
+      ghRunId: resolvedGhRunId,
       status: hasFailedCheck ? 'failed' : 'succeeded',
       commitSha: gitResult.commitSha,
       filesChangedCount: gitResult.stats.filesChangedCount,
@@ -212,11 +368,15 @@ export async function runAgentSession(
     };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    log(`Error durante la ejecución: ${errMsg}`);
+    await reportProgress({
+      kind: 'error',
+      label: 'Error en la ejecución del agente',
+      detail: truncateDetail(errMsg),
+    });
     const failurePayload = RunnerCallbackPayloadSchema.parse({
       sessionId: context.sessionId,
       runId: context.runId,
-      ghRunId: options.ghRunId ?? process.env.GITHUB_RUN_ID ?? null,
+      ghRunId: resolvedGhRunId,
       status: 'failed',
       commitSha: null,
       filesChangedCount: 0,

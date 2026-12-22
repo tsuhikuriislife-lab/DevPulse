@@ -4,6 +4,7 @@ import type {
   InputMode,
   PrComment,
   ReasoningEffort,
+  RunActivityEvent,
   SessionStatus,
 } from '@devpulse/shared';
 
@@ -59,6 +60,7 @@ export interface DemoSession {
   readonly runningWorkflow?: string;
   readonly llmModel?: string;
   readonly reasoningEffort?: ReasoningEffort;
+  readonly liveActivity?: readonly RunActivityEvent[];
 }
 
 export const INITIAL_REPOS: readonly DemoRepo[] = [

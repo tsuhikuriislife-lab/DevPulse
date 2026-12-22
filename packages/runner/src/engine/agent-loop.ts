@@ -161,6 +161,7 @@ export async function runAgentSession(
   let guidelinesRead: readonly string[] = [];
   let latestChecks: RunnerCheckPayload[] | null = null;
   let editedSinceLastVerification = false;
+  let anyFileEdited = false;
   let lastAssistantText = '';
 
   const resolvedGhRunId = options.ghRunId ?? process.env.GITHUB_RUN_ID ?? null;
@@ -221,14 +222,11 @@ export async function runAgentSession(
     // 2. Leer guías del repo objetivo (AGENTS.md, CLAUDE.md, README.md)
     const guidelines = loadRepositoryGuidelines(options.workspaceRoot);
     guidelinesRead = guidelines.filesRead;
-    await reportProgress({
-      kind: 'step',
-      label: `Rama ${activeBranch} verificada`,
-      detail:
-        guidelinesRead.length > 0
-          ? `Guías leídas: ${guidelinesRead.join(', ')}`
-          : null,
-    });
+    log(
+      `Rama ${activeBranch} verificada${
+        guidelinesRead.length > 0 ? ` — Guías leídas: ${guidelinesRead.join(', ')}` : ''
+      }`,
+    );
 
     const systemInstruction = buildAgentSystemPrompt(context, guidelines);
     const history: LlmConversationItem[] = [
@@ -240,23 +238,14 @@ export async function runAgentSession(
     // 3. Bucle agéntico acotado por pasos y timeout
     for (let step = 1; step <= context.maxAgentSteps; step += 1) {
       if (Date.now() > deadline) {
-        await reportProgress({
-          kind: 'step',
-          step,
-          maxSteps: context.maxAgentSteps,
-          label: 'Tiempo máximo alcanzado; cerrando ciclo del agente',
-        });
+        log(`Tiempo máximo alcanzado en paso ${step}/${context.maxAgentSteps}; cerrando ciclo.`);
         break;
       }
 
       stepsExecuted = step;
-      await reportProgress({
-        kind: 'step',
-        step,
-        maxSteps: context.maxAgentSteps,
-        label: `Paso ${step}/${context.maxAgentSteps} · Consultando ${activeModelName}`,
-        detail: `${options.provider.name}${context.reasoningEffort ? ` · esfuerzo ${context.reasoningEffort}` : ''}`,
-      });
+      log(
+        `Paso ${step}/${context.maxAgentSteps} · Consultando ${activeModelName} (${options.provider.name}${context.reasoningEffort ? ` · esfuerzo ${context.reasoningEffort}` : ''})`,
+      );
 
       const turnStartMs = Date.now();
       let lastThoughtEmitMs = 0;
@@ -277,12 +266,20 @@ export async function runAgentSession(
             kind: 'thought',
             step,
             maxSteps: context.maxAgentSteps,
-            label: `Razonando (Paso ${step}/${context.maxAgentSteps})...`,
+            label: 'Razonando...',
             detail: truncateDetail(accumulatedThought),
           });
         },
       });
       const turnDurationMs = Date.now() - turnStartMs;
+
+      log(
+        `Paso ${step}/${context.maxAgentSteps} · Respuesta en ${(turnDurationMs / 1000).toFixed(1)}s${
+          response.toolCalls.length > 0
+            ? ` · ${response.toolCalls.length} ${response.toolCalls.length === 1 ? 'herramienta' : 'herramientas'}`
+            : ' · respuesta final'
+        }`,
+      );
 
       const thoughtSummary = extractThoughtSummaryText(response.thoughtItems);
       const intermediateText =
@@ -291,17 +288,15 @@ export async function runAgentSession(
           : '';
       const reasoningDetail = thoughtSummary || intermediateText || null;
 
-      await reportProgress({
-        kind: 'thought',
-        step,
-        maxSteps: context.maxAgentSteps,
-        label: `Respuesta en ${(turnDurationMs / 1000).toFixed(1)}s${
-          response.toolCalls.length > 0
-            ? ` · ${response.toolCalls.length} ${response.toolCalls.length === 1 ? 'herramienta' : 'herramientas'}`
-            : ' · respuesta final'
-        }`,
-        detail: reasoningDetail,
-      });
+      if (reasoningDetail) {
+        await reportProgress({
+          kind: 'thought',
+          step,
+          maxSteps: context.maxAgentSteps,
+          label: 'Razonamiento',
+          detail: reasoningDetail,
+        });
+      }
 
       if (response.thoughtItems && response.thoughtItems.length > 0) {
         for (const thought of response.thoughtItems) {
@@ -327,6 +322,7 @@ export async function runAgentSession(
         try {
           if (toolCall.name === 'write_file' || toolCall.name === 'replace_in_file') {
             editedSinceLastVerification = true;
+            anyFileEdited = true;
           }
           serializedResult = await executeRepoTool(toolCall.name, toolCall.arguments, {
             workspaceRoot: options.workspaceRoot,
@@ -342,15 +338,19 @@ export async function runAgentSession(
           serializedResult = JSON.stringify({ error: errMessage });
         }
         const toolDurationMs = Date.now() - toolStartMs;
+        const toolLabel = formatToolLabel(toolCall.name, toolCall.arguments);
+        log(
+          `${toolLabel} — ${
+            toolError ? `Error tras ${toolDurationMs}ms: ${toolError.slice(0, 120)}` : `${toolDurationMs}ms`
+          }`,
+        );
 
         await reportProgress({
           kind: 'tool',
           step,
           maxSteps: context.maxAgentSteps,
-          label: formatToolLabel(toolCall.name, toolCall.arguments),
-          detail: toolError
-            ? `Error tras ${toolDurationMs}ms: ${truncateDetail(toolError)}`
-            : `Completado en ${toolDurationMs}ms`,
+          label: toolLabel,
+          detail: toolError ? `Error: ${truncateDetail(toolError)}` : null,
         });
 
         history.push({
@@ -378,10 +378,12 @@ export async function runAgentSession(
     }
 
     // 5. Parsear resumen estructurado y ejecutar commit + push seguro a workBranch (SIN abrir PR)
-    await reportProgress({
-      kind: 'git',
-      label: `Guardando commit y subiendo cambios a ${activeBranch}`,
-    });
+    if (anyFileEdited) {
+      await reportProgress({
+        kind: 'git',
+        label: `Guardando commit y subiendo cambios a ${activeBranch}`,
+      });
+    }
     const parsedSummary = parseFinalAgentResponse(lastAssistantText, activeBranch);
     const gitResult = await commitAndPushWorkBranch({
       workspaceRoot: options.workspaceRoot,

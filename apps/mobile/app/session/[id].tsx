@@ -355,15 +355,19 @@ export default function SessionContextScreen() {
           {session.status === 'running' ? (
             (() => {
               const events: readonly RunActivityEvent[] = session.liveActivity ?? [];
-              const latestEvent = events.at(-1);
-              const recentEvents = events.slice(-6);
+              const actionEvents = events.filter(
+                (ev) =>
+                  ev.kind === 'tool' ||
+                  ev.kind === 'verification' ||
+                  ev.kind === 'git' ||
+                  ev.kind === 'error',
+              );
+              const recentActions = actionEvents.slice(-6);
+              const latestAction = actionEvents.at(-1);
               const latestThought = [...events]
                 .reverse()
                 .find((ev) => ev.kind === 'thought' && ev.detail && ev.detail.trim().length > 0);
-              const stepBadge =
-                latestEvent?.step && latestEvent.maxSteps
-                  ? `Paso ${latestEvent.step}/${latestEvent.maxSteps}`
-                  : null;
+              const latestTimestamp = (latestAction ?? latestThought ?? events.at(-1))?.timestamp;
 
               return (
                 <View style={styles.liveCard}>
@@ -371,19 +375,15 @@ export default function SessionContextScreen() {
                     <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
                     <View style={styles.runningTextCol}>
                       <Text style={styles.runningTitle} numberOfLines={2}>
-                        {latestEvent?.label ?? 'Iniciando agente en GitHub Actions...'}
+                        {latestAction?.label ??
+                          (latestThought ? 'Razonando...' : 'Trabajando en tu solicitud...')}
                       </Text>
-                      <Text style={styles.runningMeta}>
-                        {latestEvent
-                          ? `Última actividad: ${formatEventTime(latestEvent.timestamp)}`
-                          : `workflow: ${session.runningWorkflow ?? 'devpulse.yml'}`}
-                      </Text>
+                      {latestTimestamp ? (
+                        <Text style={styles.runningMeta}>
+                          {`Actualizado: ${formatEventTime(latestTimestamp)}`}
+                        </Text>
+                      ) : null}
                     </View>
-                    {stepBadge ? (
-                      <View style={styles.liveStepPill}>
-                        <Text style={styles.liveStepText}>{stepBadge}</Text>
-                      </View>
-                    ) : null}
                   </View>
 
                   {latestThought?.detail ? (
@@ -396,41 +396,40 @@ export default function SessionContextScreen() {
                     </View>
                   ) : null}
 
-                  {recentEvents.length > 0 ? (
+                  {recentActions.length > 0 ? (
                     <View style={styles.timeline}>
-                      {recentEvents.map((ev, idx) => (
-                        <View key={`${ev.timestamp}-${idx}`} style={styles.timelineRow}>
-                          <MaterialIcons
-                            name={getEventIcon(ev.kind)}
-                            size={14}
-                            color={
-                              ev.kind === 'error'
-                                ? colors.error
-                                : ev.kind === 'thought'
-                                  ? colors.primary
+                      {recentActions.map((ev, idx) => {
+                        const showDetail =
+                          Boolean(ev.detail) &&
+                          (ev.kind === 'error' || ev.detail?.startsWith('Error'));
+                        return (
+                          <View key={`${ev.timestamp}-${idx}`} style={styles.timelineRow}>
+                            <MaterialIcons
+                              name={getEventIcon(ev.kind)}
+                              size={14}
+                              color={
+                                ev.kind === 'error'
+                                  ? colors.error
                                   : colors.onSecondaryContainer
-                            }
-                            style={styles.timelineIcon}
-                          />
-                          <View style={styles.timelineContent}>
-                            <Text style={styles.timelineLabel} numberOfLines={2}>
-                              {ev.label}
-                            </Text>
-                            {ev.detail && ev.kind !== 'thought' ? (
-                              <Text style={styles.timelineDetail} numberOfLines={2}>
-                                {ev.detail}
+                              }
+                              style={styles.timelineIcon}
+                            />
+                            <View style={styles.timelineContent}>
+                              <Text style={styles.timelineLabel} numberOfLines={2}>
+                                {ev.label}
                               </Text>
-                            ) : null}
+                              {showDetail ? (
+                                <Text style={styles.timelineDetail} numberOfLines={2}>
+                                  {ev.detail}
+                                </Text>
+                              ) : null}
+                            </View>
+                            <Text style={styles.timelineTime}>{formatEventTime(ev.timestamp)}</Text>
                           </View>
-                          <Text style={styles.timelineTime}>{formatEventTime(ev.timestamp)}</Text>
-                        </View>
-                      ))}
+                        );
+                      })}
                     </View>
-                  ) : (
-                    <Text style={styles.waitingHint}>
-                      Preparando el entorno en GitHub Actions y descargando el repositorio...
-                    </Text>
-                  )}
+                  ) : null}
                 </View>
               );
             })()

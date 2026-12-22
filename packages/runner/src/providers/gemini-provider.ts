@@ -133,6 +133,25 @@ function isTransientGeminiError(error: unknown): boolean {
 }
 
 const GEMINI_RETRY_DELAYS_MS = [1500, 3500] as const;
+const GEMINI_TURN_TIMEOUT_MS = 60_000;
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`Timeout (${Math.round(timeoutMs / 1000)}s) esperando respuesta de ${label}.`));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 export class GeminiProvider implements LlmProvider {
   readonly name = 'gemini' as const;
@@ -187,13 +206,22 @@ export class GeminiProvider implements LlmProvider {
     let response: GeminiInteractionResponse | undefined;
     for (let attempt = 0; attempt <= GEMINI_RETRY_DELAYS_MS.length; attempt += 1) {
       try {
-        response = await this.client.interactions.create(params);
+        response = await withTimeout(
+          this.client.interactions.create(params),
+          GEMINI_TURN_TIMEOUT_MS,
+          `Gemini (${model})`,
+        );
         break;
       } catch (error) {
         const delayMs = GEMINI_RETRY_DELAYS_MS[attempt];
-        if (delayMs === undefined || !isTransientGeminiError(error)) {
+        const message = error instanceof Error ? error.message : String(error);
+        const retryable = isTransientGeminiError(error) || /^Timeout \(/i.test(message);
+        if (delayMs === undefined || !retryable) {
           throw error;
         }
+        console.warn(
+          `[devpulse-runner] Reintento ${attempt + 1}/${GEMINI_RETRY_DELAYS_MS.length} para ${model} en ${delayMs}ms: ${message.slice(0, 200)}`,
+        );
         await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
     }

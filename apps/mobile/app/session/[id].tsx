@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -166,6 +167,7 @@ export default function SessionContextScreen() {
     if (draft.trim().length === 0) {
       return;
     }
+    Keyboard.dismiss();
     const textToSend = draft;
     const modeToSend = draftMode;
     setDraft('');

@@ -284,6 +284,12 @@ export default function SessionContextScreen() {
               );
             }
 
+            const hasFileChanges =
+              (turn.filesChangedCount ?? 0) > 0 ||
+              (turn.additions ?? 0) > 0 ||
+              (turn.deletions ?? 0) > 0 ||
+              Boolean(turn.commitSha);
+
             return (
               <Card key={turn.id} style={styles.agentCard}>
                 <View style={styles.agentHeader}>
@@ -300,41 +306,47 @@ export default function SessionContextScreen() {
 
                 <Text style={styles.agentSummary}>{turn.content}</Text>
 
-                <View style={styles.metricsWrap}>
-                  {turn.additions !== undefined && turn.deletions !== undefined ? (
-                    <View style={styles.metricChip}>
-                      <Text style={styles.metricMono}>
-                        +{turn.additions} / -{turn.deletions}
-                      </Text>
+                {hasFileChanges ? (
+                  <>
+                    <View style={styles.metricsWrap}>
+                      {turn.additions !== undefined && turn.deletions !== undefined ? (
+                        <View style={styles.metricChip}>
+                          <Text style={styles.metricMono}>
+                            +{turn.additions} / -{turn.deletions}
+                          </Text>
+                        </View>
+                      ) : null}
+                      {turn.filesChangedCount !== undefined ? (
+                        <View style={styles.metricChip}>
+                          <Text style={styles.metricLabel}>
+                            {turn.filesChangedCount === 1
+                              ? '1 archivo'
+                              : `${turn.filesChangedCount} archivos`}
+                          </Text>
+                        </View>
+                      ) : null}
+                      {turn.testSummary ? (
+                        <Badge
+                          label={turn.testSummary}
+                          variant={turn.testFailed ? 'error' : 'success'}
+                        />
+                      ) : null}
                     </View>
-                  ) : null}
-                  {turn.filesChangedCount !== undefined ? (
-                    <View style={styles.metricChip}>
-                      <Text style={styles.metricLabel}>
-                        {turn.filesChangedCount} archivos
-                      </Text>
-                    </View>
-                  ) : null}
-                  {turn.testSummary ? (
-                    <Badge
-                      label={turn.testSummary}
-                      variant={turn.testFailed ? 'error' : 'success'}
-                    />
-                  ) : null}
-                </View>
 
-                <View style={styles.agentFooter}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() =>
-                      router.push({ pathname: '/review/[id]', params: { id: session.id } })
-                    }
-                    style={styles.reviewLink}
-                  >
-                    <Text style={styles.reviewLinkText}>Ver diff y errores</Text>
-                    <MaterialIcons name="arrow-forward" size={16} color={colors.secondary} />
-                  </Pressable>
-                </View>
+                    <View style={styles.agentFooter}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() =>
+                          router.push({ pathname: '/review/[id]', params: { id: session.id } })
+                        }
+                        style={styles.reviewLink}
+                      >
+                        <Text style={styles.reviewLinkText}>Ver diff y errores</Text>
+                        <MaterialIcons name="arrow-forward" size={16} color={colors.secondary} />
+                      </Pressable>
+                    </View>
+                  </>
+                ) : null}
               </Card>
             );
           })}

@@ -20,7 +20,43 @@ import { runRepositoryVerification } from '../tools/verifier.js';
 
 const DEFAULT_RUNNER_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_TOOL_OUTPUT_CHARS = 12_000;
+const KEEP_FULL_TOOL_RESULTS = 4;
+const OLD_TOOL_RESULT_MAX_CHARS = 500;
 const MAX_PROGRESS_DETAIL_CHARS = 600;
+
+/**
+ * Compacta resultados de herramientas antiguos (de forma agnóstica al proveedor)
+ * para evitar reenviar decenas de KB en cada turno, manteniendo íntegros los más recientes.
+ */
+function compactHistoryForNextTurn(
+  history: readonly LlmConversationItem[],
+): LlmConversationItem[] {
+  const toolResultIndices: number[] = [];
+  for (let i = 0; i < history.length; i += 1) {
+    if (history[i]?.kind === 'tool_result') {
+      toolResultIndices.push(i);
+    }
+  }
+
+  if (toolResultIndices.length <= KEEP_FULL_TOOL_RESULTS) {
+    return [...history];
+  }
+
+  const keepFullFrom = new Set(toolResultIndices.slice(-KEEP_FULL_TOOL_RESULTS));
+  return history.map((item, idx) => {
+    if (
+      item.kind !== 'tool_result' ||
+      keepFullFrom.has(idx) ||
+      item.result.length <= OLD_TOOL_RESULT_MAX_CHARS
+    ) {
+      return item;
+    }
+    return {
+      ...item,
+      result: `${item.result.slice(0, OLD_TOOL_RESULT_MAX_CHARS)}\n... [salida anterior compactada para reducir latencia]`,
+    };
+  });
+}
 
 function truncateDetail(raw: string): string {
   const clean = raw.trim();
@@ -228,7 +264,7 @@ export async function runAgentSession(
         model: context.llmModel,
         reasoningEffort: context.reasoningEffort,
         systemInstruction,
-        history,
+        history: compactHistoryForNextTurn(history),
         tools: AGENT_TOOL_DEFINITIONS,
         temperature: 0.2,
         onThoughtDelta: (accumulatedThought) => {

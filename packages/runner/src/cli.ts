@@ -236,6 +236,10 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     hmacSecret,
   });
 
+  if (result.callbackPayload.status === 'failed') {
+    console.error(`[devpulse-runner] ${result.callbackPayload.summary}`);
+  }
+
   console.log(
     JSON.stringify({
       status: result.callbackPayload.status,
@@ -244,6 +248,9 @@ export async function runCli(argv: readonly string[]): Promise<number> {
       stepsExecuted: result.stepsExecuted,
       pushed: result.pushed,
       callbackSent: result.callbackSent,
+      ...(result.callbackPayload.status === 'failed'
+        ? { error: result.callbackPayload.summary }
+        : {}),
     }),
   );
 

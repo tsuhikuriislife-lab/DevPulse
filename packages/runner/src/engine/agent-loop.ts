@@ -212,6 +212,7 @@ export async function runAgentSession(
     };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
+    log(`Error durante la ejecución: ${errMsg}`);
     const failurePayload = RunnerCallbackPayloadSchema.parse({
       sessionId: context.sessionId,
       runId: context.runId,

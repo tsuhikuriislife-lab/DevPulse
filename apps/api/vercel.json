@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd ../.. && npm install --include=dev --workspace=@devpulse/shared --workspace=@devpulse/api --include-workspace-root",
+  "buildCommand": "cd ../.. && npm run build:shared && npm --workspace=@devpulse/api run build",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ]
+}

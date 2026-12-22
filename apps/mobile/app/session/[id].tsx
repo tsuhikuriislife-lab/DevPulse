@@ -8,7 +8,7 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -68,6 +68,9 @@ export default function SessionContextScreen() {
   const [draft, setDraft] = useState('');
   const [draftMode, setDraftMode] = useState<'text' | 'voice'>('text');
   const [modelModalOpen, setModelModalOpen] = useState(false);
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const hasScrolledInitialRef = useRef(false);
+  const prevTurnCountRef = useRef(0);
 
   useEffect(() => {
     void refreshSessionDetail(sessionId).catch(() => undefined);
@@ -83,6 +86,26 @@ export default function SessionContextScreen() {
     }, 3500);
     return () => clearInterval(intervalId);
   }, [isRunning, refreshSessionDetail, sessionId]);
+
+  useEffect(() => {
+    hasScrolledInitialRef.current = false;
+    prevTurnCountRef.current = 0;
+  }, [sessionId]);
+
+  const turnsCount = session?.turns.length ?? 0;
+  useEffect(() => {
+    if (turnsCount === 0) {
+      return;
+    }
+    if (turnsCount > prevTurnCountRef.current) {
+      const animated = hasScrolledInitialRef.current;
+      requestAnimationFrame(() => {
+        scrollViewRef.current?.scrollToEnd({ animated });
+      });
+      hasScrolledInitialRef.current = true;
+      prevTurnCountRef.current = turnsCount;
+    }
+  }, [turnsCount]);
 
   if (!session) {
     return null;
@@ -194,7 +217,17 @@ export default function SessionContextScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {/* Hilo conversacional persistente */}
-        <ScrollView contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={scrollViewRef}
+          contentContainerStyle={styles.thread}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => {
+            if (!hasScrolledInitialRef.current && turnsCount > 0) {
+              scrollViewRef.current?.scrollToEnd({ animated: false });
+              hasScrolledInitialRef.current = true;
+            }
+          }}
+        >
           {session.turns.map((turn) => {
             if (turn.kind === 'user') {
               return (

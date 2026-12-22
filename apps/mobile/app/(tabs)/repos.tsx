@@ -14,7 +14,7 @@ export default function ReposScreen() {
   const router = useRouter();
   const { mode, userProfile, repos, sessions, isBusy, syncRepositories } = useDevPulseStore();
   const [lastSyncedText, setLastSyncedText] = useState(
-    mode === 'api' ? 'Conectado a GitHub vía DevPulse API' : 'Modo demo · conecta GitHub en Ajustes',
+    mode === 'api' ? 'Conectado a GitHub vía DevPulse API' : 'Inicia sesión con GitHub para cargar tus repos',
   );
 
   const handleSync = async () => {
@@ -23,7 +23,7 @@ export default function ReposScreen() {
         await syncRepositories();
         setLastSyncedText('Sincronizado con GitHub hace un instante');
       } else {
-        setLastSyncedText('Modo demo actualizado (conecta GitHub para repos reales)');
+        router.push('/connect');
       }
     } catch (error) {
       setLastSyncedText(error instanceof Error ? error.message : 'Error al sincronizar repos.');

@@ -74,7 +74,7 @@ export default function SettingsScreen() {
         'Clave guardada',
         mode === 'api'
           ? `Tu clave de ${activeProvider.label} se cifró con AES-256-GCM en el servidor.`
-          : `Clave de ${activeProvider.label} actualizada en modo demo.`,
+          : `Inicia sesión con GitHub para guardar tu clave de ${activeProvider.label}.`,
       );
     } catch (error) {
       Alert.alert(
@@ -123,7 +123,7 @@ export default function SettingsScreen() {
               <Text style={styles.accountSub}>
                 {mode === 'api'
                   ? 'GitHub conectado · API en vivo'
-                  : 'Modo demo · Pulsa Conectar para API real'}
+                  : 'Sin sesión iniciada · Conecta tu cuenta de GitHub'}
               </Text>
             </View>
           </View>

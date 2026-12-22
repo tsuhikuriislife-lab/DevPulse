@@ -96,7 +96,7 @@ export default function SessionsScreen() {
                 { color: mode === 'api' ? colors.onSuccessContainer : colors.onWarningContainer },
               ]}
             >
-              {mode === 'api' ? 'API' : 'Demo'}
+              {mode === 'api' ? 'En línea' : 'Sin sesión'}
             </Text>
           </Pressable>
           <Avatar initials={initials} size={32} tone="primary" />

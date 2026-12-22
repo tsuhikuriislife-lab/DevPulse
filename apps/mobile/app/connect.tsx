@@ -84,18 +84,22 @@ export default function ConnectBackendScreen() {
 
   const handleSignOut = async () => {
     await signOutToDemo();
-    Alert.alert('Sesión cerrada', 'Se borró el JWT local y volviste al modo demo.');
+    Alert.alert('Sesión cerrada', 'Se borró tu sesión local. Vuelve a conectar con GitHub cuando quieras.');
   };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <IconButton
-          icon="arrow-back"
-          accessibilityLabel="Volver"
-          onPress={() => router.back()}
-        />
-        <Text style={styles.headerTitle}>Conexión con Backend y GitHub</Text>
+        {mode === 'api' ? (
+          <IconButton
+            icon="arrow-back"
+            accessibilityLabel="Volver"
+            onPress={() => router.back()}
+          />
+        ) : null}
+        <Text style={styles.headerTitle}>
+          {mode === 'api' ? 'Conexión con Backend y GitHub' : 'Iniciar sesión en DevPulse'}
+        </Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -103,14 +107,14 @@ export default function ConnectBackendScreen() {
           <View style={styles.rowBetween}>
             <Text style={styles.cardTitle}>Estado actual</Text>
             <Badge
-              label={mode === 'api' ? 'Conectado (API real)' : 'Modo demo local'}
+              label={mode === 'api' ? 'Conectado' : 'Sin sesión'}
               variant={mode === 'api' ? 'success' : 'warning'}
             />
           </View>
           <Text style={styles.bodyText}>
             {mode === 'api' && userProfile
               ? `Autenticado como @${userProfile.githubLogin}. El JWT se guarda en expo-secure-store; ningún token de GitHub ni clave LLM vive en el teléfono.`
-              : 'Estás navegando con datos demo. Conecta tu servidor apps/api y tu cuenta de GitHub para crear ramas, correr agentes y abrir PRs reales.'}
+              : 'Conecta tu cuenta de GitHub para acceder a tus repositorios, crear ramas, ejecutar agentes y abrir Pull Requests.'}
           </Text>
         </Card>
 
@@ -192,7 +196,7 @@ export default function ConnectBackendScreen() {
           />
           {mode === 'api' ? (
             <Button
-              label="Cerrar sesión y volver a modo demo"
+              label="Cerrar sesión"
               variant="destructive"
               compact
               onPress={() => void handleSignOut()}

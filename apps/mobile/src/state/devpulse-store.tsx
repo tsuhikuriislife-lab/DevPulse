@@ -40,7 +40,6 @@ import { getDefaultApiBaseUrl, getGithubOAuthClientId } from '../services/config
 import { startGithubOAuthFlow } from '../services/github-oauth';
 import { registerForExpoPushToken } from '../services/push-notifications';
 import {
-  INITIAL_REPOS,
   INITIAL_SESSIONS,
   type DemoRepo,
   type DemoSession,
@@ -53,7 +52,7 @@ import {
 
 const ACTIVE_POLLING_INTERVAL_MS = 4000;
 
-export type ConnectionMode = 'demo' | 'api';
+export type ConnectionMode = 'signed_out' | 'api';
 
 export interface CreateSessionInput {
   readonly repositoryFullName: string;
@@ -80,6 +79,7 @@ export interface DevPulsePreferences {
 export interface DevPulseStoreValue {
   readonly mode: ConnectionMode;
   readonly isBootstrapping: boolean;
+  readonly isRestoringSession: boolean;
   readonly isBusy: boolean;
   readonly apiBaseUrl: string;
   readonly userProfile: UserProfile | null;
@@ -119,14 +119,15 @@ export interface DevPulseStoreValue {
 const DevPulseStoreContext = createContext<DevPulseStoreValue | null>(null);
 
 export function DevPulseStoreProvider({ children }: { readonly children: ReactNode }) {
-  const [mode, setMode] = useState<ConnectionMode>('demo');
+  const [mode, setMode] = useState<ConnectionMode>('signed_out');
   const [isBootstrapping, setIsBootstrapping] = useState(true);
+  const [isRestoringSession, setIsRestoringSession] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [apiBaseUrl, setApiBaseUrl] = useState<string>(() => getDefaultApiBaseUrl());
   const [jwtToken, setJwtToken] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [repos, setRepos] = useState<readonly DemoRepo[]>(INITIAL_REPOS);
-  const [sessions, setSessions] = useState<readonly DemoSession[]>(INITIAL_SESSIONS);
+  const [repos, setRepos] = useState<readonly DemoRepo[]>([]);
+  const [sessions, setSessions] = useState<readonly DemoSession[]>([]);
   const [preferences, setPreferences] = useState<DevPulsePreferences>({
     pushNotifications: true,
     preserveBranchesAfterMerge: PRESERVE_BRANCH_AFTER_MERGE,
@@ -134,8 +135,8 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
     llmProvider: DEFAULT_LLM_PROVIDER,
     llmModel: DEFAULT_GEMINI_MODEL,
     llmEffortsByModel: {},
-    geminiKeyMasked: 'AIzaSyD••••••9kL2',
-    llmKeyConfigured: true,
+    geminiKeyMasked: 'Sin configurar',
+    llmKeyConfigured: false,
   });
 
   const tokenRef = useRef<string | null>(jwtToken);
@@ -226,6 +227,9 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
         }
 
         if (storedToken) {
+          if (active) {
+            setIsRestoringSession(true);
+          }
           tokenRef.current = storedToken;
           if (active) {
             setJwtToken(storedToken);
@@ -240,15 +244,19 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
           }
         }
       } catch {
-        // Si el token expiró o el servidor no está accesible, limpia sesión y cae a demo seguro
+        // Si el token expiró o el servidor no está accesible, limpia sesión y pide volver a iniciar sesión
         await clearStoredJwt();
         tokenRef.current = null;
         if (active) {
           setJwtToken(null);
-          setMode('demo');
+          setUserProfile(null);
+          setRepos([]);
+          setSessions([]);
+          setMode('signed_out');
         }
       } finally {
         if (active) {
+          setIsRestoringSession(false);
           setIsBootstrapping(false);
         }
       }
@@ -359,9 +367,9 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
     tokenRef.current = null;
     setJwtToken(null);
     setUserProfile(null);
-    setMode('demo');
-    setRepos(INITIAL_REPOS);
-    setSessions(INITIAL_SESSIONS);
+    setMode('signed_out');
+    setRepos([]);
+    setSessions([]);
     setPreferences({
       pushNotifications: true,
       preserveBranchesAfterMerge: PRESERVE_BRANCH_AFTER_MERGE,
@@ -369,8 +377,8 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
       llmProvider: DEFAULT_LLM_PROVIDER,
       llmModel: DEFAULT_GEMINI_MODEL,
       llmEffortsByModel: {},
-      geminiKeyMasked: 'AIzaSyD••••••9kL2',
-      llmKeyConfigured: true,
+      geminiKeyMasked: 'Sin configurar',
+      llmKeyConfigured: false,
     });
   }, []);
 
@@ -908,6 +916,7 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
     () => ({
       mode,
       isBootstrapping,
+      isRestoringSession,
       isBusy,
       apiBaseUrl,
       userProfile,
@@ -943,6 +952,7 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
     [
       mode,
       isBootstrapping,
+      isRestoringSession,
       isBusy,
       apiBaseUrl,
       userProfile,

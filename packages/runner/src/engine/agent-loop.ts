@@ -107,10 +107,13 @@ export async function runAgentSession(
       }
 
       stepsExecuted = step;
-      log(`Paso ${step}/${context.maxAgentSteps} (${options.provider.name}:${context.llmModel ?? options.provider.defaultModel})`);
+      log(
+        `Paso ${step}/${context.maxAgentSteps} (${options.provider.name}:${context.llmModel ?? options.provider.defaultModel}${context.reasoningEffort ? ` · esfuerzo=${context.reasoningEffort}` : ''})`,
+      );
 
       const response = await options.provider.generateTurn({
         model: context.llmModel,
+        reasoningEffort: context.reasoningEffort,
         systemInstruction,
         history,
         tools: AGENT_TOOL_DEFINITIONS,

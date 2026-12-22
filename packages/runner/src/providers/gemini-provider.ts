@@ -129,12 +129,17 @@ export class GeminiProvider implements LlmProvider {
             })),
           }
         : {}),
-      ...(request.temperature !== undefined || request.maxOutputTokens !== undefined
+      ...(request.temperature !== undefined ||
+      request.maxOutputTokens !== undefined ||
+      request.reasoningEffort !== undefined
         ? {
             generation_config: {
               ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
               ...(request.maxOutputTokens !== undefined
                 ? { max_output_tokens: request.maxOutputTokens }
+                : {}),
+              ...(request.reasoningEffort !== undefined
+                ? { thinking_level: request.reasoningEffort }
                 : {}),
             },
           }

@@ -3,6 +3,7 @@ import type {
   DiffFile,
   InputMode,
   PrComment,
+  ReasoningEffort,
   SessionStatus,
 } from '@devpulse/shared';
 
@@ -56,6 +57,8 @@ export interface DemoSession {
   readonly turns: readonly DemoChatTurn[];
   readonly prComments: readonly PrComment[];
   readonly runningWorkflow?: string;
+  readonly llmModel?: string;
+  readonly reasoningEffort?: ReasoningEffort;
 }
 
 export const INITIAL_REPOS: readonly DemoRepo[] = [

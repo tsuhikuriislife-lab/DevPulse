@@ -5,6 +5,7 @@ import {
   InputModeSchema,
   LlmProviderSchema,
   MessageRoleSchema,
+  ReasoningEffortSchema,
   RunStatusSchema,
   SessionStatusSchema,
   UserRoleSchema,
@@ -90,6 +91,8 @@ export const SessionSchema = z.object({
   prNumber: z.number().int().positive().nullable(),
   prUrl: z.url().nullable(),
   rollingSummary: z.string().nullable(),
+  llmModel: z.string().trim().min(1).nullable().optional(),
+  reasoningEffort: ReasoningEffortSchema.nullable().optional(),
   createdAt: IsoDateTimeSchema,
   updatedAt: IsoDateTimeSchema,
 });

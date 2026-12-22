@@ -61,6 +61,7 @@ export async function startGithubOAuthFlow(
     state: encodeBase64Url(statePayload),
   });
   const authUrl = `https://github.com/login/oauth/authorize?${params.toString()}`;
+  console.log('[DevPulse OAuth] client_id:', cleanClientId, 'redirect_uri:', redirectUri);
 
   await WebBrowser.openBrowserAsync(authUrl);
 

@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   CreateSessionRequestSchema,
+  LLM_PROVIDERS,
+  LLM_PROVIDER_CATALOG,
   MergePrRequestSchema,
   PRESERVE_BRANCH_AFTER_MERGE,
+  REASONING_EFFORT_OPTIONS,
   RunnerCallbackPayloadSchema,
   RunnerContextPackageSchema,
   canTransitionSessionStatus,
   deriveSessionStatusAfterRun,
+  getDefaultEffortForModel,
+  getDefaultModelForProvider,
+  getLlmProviderOption,
   isProtectedBranch,
   validateWorkBranchName,
 } from '../src/index.js';
@@ -128,5 +134,22 @@ describe('API and Runner Zod schemas', () => {
       finishedAt: '2026-12-21T22:05:00.000Z',
     });
     expect(callback.commitSha).toBe('a3f91c2');
+  });
+
+  it('exposes catalog metadata and models for every supported LLM provider', () => {
+    const catalogIds = LLM_PROVIDER_CATALOG.map((item) => item.id).sort();
+    expect(catalogIds).toEqual([...LLM_PROVIDERS].sort());
+
+    for (const provider of LLM_PROVIDERS) {
+      const option = getLlmProviderOption(provider);
+      expect(option.models.length).toBeGreaterThan(0);
+      expect(option.models.some((m) => m.id === option.defaultModel)).toBe(true);
+      expect(getDefaultModelForProvider(provider)).toBe(option.defaultModel);
+    }
+
+    expect(REASONING_EFFORT_OPTIONS.map((item) => item.id)).toEqual(['low', 'medium', 'high']);
+    expect(getDefaultEffortForModel('gemini', 'gemini-3.5-pro')).toBe('high');
+    expect(getDefaultEffortForModel('gemini', 'gemini-3.5-flash')).toBe('low');
+    expect(getDefaultEffortForModel('openai', 'gpt-4.1')).toBe('medium');
   });
 });

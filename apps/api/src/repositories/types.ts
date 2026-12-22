@@ -4,6 +4,7 @@ import type {
   LlmProviderName,
   Message,
   MessageRole,
+  ReasoningEffort,
   Repository,
   Run,
   RunnerCallbackPayload,
@@ -82,6 +83,8 @@ export interface CreateSessionRecordInput {
   readonly baseBranch: string;
   readonly workBranch: string;
   readonly status: SessionStatus;
+  readonly llmModel?: string | null;
+  readonly reasoningEffort?: ReasoningEffort | null;
 }
 
 export interface UpdateSessionPatch {
@@ -89,6 +92,8 @@ export interface UpdateSessionPatch {
   readonly prNumber?: number | null;
   readonly prUrl?: string | null;
   readonly rollingSummary?: string | null;
+  readonly llmModel?: string | null;
+  readonly reasoningEffort?: ReasoningEffort | null;
 }
 
 export interface DataStore {

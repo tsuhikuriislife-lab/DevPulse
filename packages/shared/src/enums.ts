@@ -46,3 +46,9 @@ export type LlmProviderName = z.infer<typeof LlmProviderSchema>;
 
 export const DEFAULT_LLM_PROVIDER: LlmProviderName = 'gemini';
 export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
+
+export const REASONING_EFFORTS = ['low', 'medium', 'high'] as const;
+export const ReasoningEffortSchema = z.enum(REASONING_EFFORTS);
+export type ReasoningEffort = z.infer<typeof ReasoningEffortSchema>;
+
+export const DEFAULT_REASONING_EFFORT: ReasoningEffort = 'medium';

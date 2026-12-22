@@ -5,6 +5,7 @@ import {
   CheckStatusSchema,
   LlmProviderSchema,
   MessageRoleSchema,
+  ReasoningEffortSchema,
   RunStatusSchema,
 } from '../enums.js';
 
@@ -37,6 +38,7 @@ export const RunnerContextPackageSchema = z
     lastFailedChecks: z.array(RunnerCheckPayloadSchema).default([]),
     llmProvider: LlmProviderSchema.default('gemini'),
     llmModel: z.string().trim().min(1).optional(),
+    reasoningEffort: ReasoningEffortSchema.optional(),
     maxAgentSteps: z.number().int().min(1).max(40).default(15),
   })
   .superRefine((data, ctx) => {

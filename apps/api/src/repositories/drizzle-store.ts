@@ -1,4 +1,5 @@
 import {
+  ReasoningEffortSchema,
   deriveSessionStatusAfterRun,
   type CheckResult,
   type Message,
@@ -65,6 +66,9 @@ function mapRepoRow(row: typeof repositories.$inferSelect): Repository {
 }
 
 function mapSessionRow(row: typeof sessions.$inferSelect): Session {
+  const parsedEffort = row.reasoningEffort
+    ? ReasoningEffortSchema.safeParse(row.reasoningEffort)
+    : null;
   return {
     id: row.id,
     userId: row.userId,
@@ -76,6 +80,8 @@ function mapSessionRow(row: typeof sessions.$inferSelect): Session {
     prNumber: row.prNumber,
     prUrl: row.prUrl,
     rollingSummary: row.rollingSummary,
+    llmModel: row.llmModel ?? null,
+    reasoningEffort: parsedEffort?.success ? parsedEffort.data : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -310,6 +316,8 @@ export class DrizzleDataStore implements DataStore {
         baseBranch: input.baseBranch,
         workBranch: input.workBranch,
         status: input.status,
+        llmModel: input.llmModel ?? null,
+        reasoningEffort: input.reasoningEffort ?? null,
       })
       .returning();
 
@@ -397,6 +405,12 @@ export class DrizzleDataStore implements DataStore {
     }
     if (patch.rollingSummary !== undefined) {
       updateValues.rollingSummary = patch.rollingSummary;
+    }
+    if (patch.llmModel !== undefined) {
+      updateValues.llmModel = patch.llmModel;
+    }
+    if (patch.reasoningEffort !== undefined) {
+      updateValues.reasoningEffort = patch.reasoningEffort;
     }
 
     const [row] = await this.db

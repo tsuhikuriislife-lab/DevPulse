@@ -1,4 +1,5 @@
 export * from './enums.js';
+export * from './llm-catalog.js';
 export * from './branch-policy.js';
 export * from './state-machine.js';
 export * from './schemas/domain.js';

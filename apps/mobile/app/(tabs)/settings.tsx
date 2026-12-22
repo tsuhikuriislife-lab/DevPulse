@@ -1,9 +1,13 @@
+import {
+  LLM_PROVIDER_CATALOG,
+  getLlmProviderOption,
+  type LlmProviderName,
+} from '@devpulse/shared';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -29,26 +33,56 @@ export default function SettingsScreen() {
     preferences,
     togglePushNotifications,
     toggleOnDeviceVoice,
-    updateGeminiKey,
+    updateLlmProvider,
+    updateLlmKey,
   } = useDevPulseStore();
 
-  const [keyModalOpen, setKeyModalOpen] = useState(false);
   const [draftKey, setDraftKey] = useState('');
+  const [savingProvider, setSavingProvider] = useState(false);
+  const [savingKey, setSavingKey] = useState(false);
+
+  const activeProvider = getLlmProviderOption(preferences.llmProvider);
+
+  const handleSelectProvider = async (providerId: LlmProviderName) => {
+    if (providerId === preferences.llmProvider || savingProvider) {
+      return;
+    }
+    setSavingProvider(true);
+    try {
+      await updateLlmProvider(providerId);
+      setDraftKey('');
+    } catch (error) {
+      Alert.alert(
+        'Error al cambiar proveedor',
+        error instanceof Error ? error.message : 'No se pudo actualizar el proveedor de IA.',
+      );
+    } finally {
+      setSavingProvider(false);
+    }
+  };
 
   const handleSaveKey = async () => {
     if (draftKey.trim().length < 8) {
       Alert.alert('Clave inválida', 'Ingresa una clave API válida de al menos 8 caracteres.');
       return;
     }
+    setSavingKey(true);
     try {
-      await updateGeminiKey(draftKey);
+      await updateLlmKey(draftKey, preferences.llmProvider);
       setDraftKey('');
-      setKeyModalOpen(false);
+      Alert.alert(
+        'Clave guardada',
+        mode === 'api'
+          ? `Tu clave de ${activeProvider.label} se cifró con AES-256-GCM en el servidor.`
+          : `Clave de ${activeProvider.label} actualizada en modo demo.`,
+      );
     } catch (error) {
       Alert.alert(
         'Error al guardar clave',
         error instanceof Error ? error.message : 'No se pudo actualizar la clave BYOK.',
       );
+    } finally {
+      setSavingKey(false);
     }
   };
 
@@ -129,23 +163,81 @@ export default function SettingsScreen() {
           <Card style={styles.aiCard}>
             <View style={styles.aiTopRow}>
               <View style={styles.aiTitleGroup}>
-                <Text style={styles.aiTitle}>Gemini API</Text>
-                <Text style={styles.aiSub}>Google AI Studio · BYOK</Text>
+                <Text style={styles.aiTitle}>{activeProvider.label}</Text>
+                <Text style={styles.aiSub}>{activeProvider.subtitle}</Text>
               </View>
               <Badge
                 label={preferences.llmKeyConfigured ? 'Activa' : 'Sin clave'}
                 variant={preferences.llmKeyConfigured ? 'success' : 'warning'}
               />
             </View>
-            <View style={styles.aiBottomRow}>
-              <Text style={styles.maskedKey}>{preferences.geminiKeyMasked}</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setKeyModalOpen(true)}
-                style={styles.outlineSmallBtn}
-              >
-                <Text style={styles.outlineSmallBtnText}>Cambiar clave</Text>
-              </Pressable>
+
+            {/* 1. Selector de proveedor */}
+            <View style={styles.aiFieldBlock}>
+              <Text style={styles.aiFieldLabel}>Proveedor</Text>
+              <View style={styles.chipWrap}>
+                {LLM_PROVIDER_CATALOG.map((provider) => {
+                  const selected = provider.id === preferences.llmProvider;
+                  return (
+                    <Pressable
+                      key={provider.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      disabled={savingProvider}
+                      onPress={() => void handleSelectProvider(provider.id)}
+                      style={[
+                        styles.providerChip,
+                        selected ? styles.providerChipActive : null,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.providerChipText,
+                          selected ? styles.providerChipTextActive : null,
+                        ]}
+                      >
+                        {provider.shortLabel}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* 2. Clave API */}
+            <View style={[styles.aiFieldBlock, styles.aiSectionDivider]}>
+              <View style={styles.aiKeyHeader}>
+                <Text style={styles.aiFieldLabel}>Clave API ({activeProvider.shortLabel})</Text>
+                <Text style={styles.maskedKey}>{preferences.geminiKeyMasked}</Text>
+              </View>
+              <TextInput
+                value={draftKey}
+                onChangeText={setDraftKey}
+                placeholder={activeProvider.keyPlaceholder}
+                placeholderTextColor={colors.outline}
+                autoCapitalize="none"
+                autoCorrect={false}
+                secureTextEntry
+                style={styles.apiKeyInput}
+              />
+              <Button
+                label={savingKey ? 'Guardando clave...' : 'Guardar clave API'}
+                icon="key"
+                variant="primary"
+                compact
+                disabled={savingKey || draftKey.trim().length < 8}
+                onPress={() => void handleSaveKey()}
+              />
+              <Text style={styles.aiHelperText}>
+                En modo API real la clave se cifra con AES-256-GCM en el servidor y nunca se guarda en texto plano en el teléfono.
+              </Text>
+            </View>
+
+            {/* Nota de selección por sesión */}
+            <View style={[styles.aiFieldBlock, styles.aiSectionDivider]}>
+              <Text style={styles.aiHelperText}>
+                El modelo y el esfuerzo de razonamiento se eligen en cada sesión: al crear una nueva sesión o desde el chip superior del chat durante la conversación.
+              </Text>
             </View>
           </Card>
         </View>
@@ -184,49 +276,6 @@ export default function SettingsScreen() {
           </Card>
         </View>
       </ScrollView>
-
-      {/* Modal BYOK */}
-      <Modal
-        visible={keyModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setKeyModalOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <Card style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Actualizar clave BYOK (Gemini)</Text>
-            <Text style={styles.modalBody}>
-              En producción la clave se cifra con AES-256-GCM en el servidor y nunca se guarda en texto plano en el teléfono.
-            </Text>
-            <TextInput
-              value={draftKey}
-              onChangeText={setDraftKey}
-              placeholder="AIzaSy..."
-              placeholderTextColor={colors.outline}
-              autoCapitalize="none"
-              autoCorrect={false}
-              secureTextEntry
-              style={styles.modalInput}
-            />
-            <View style={styles.modalActions}>
-              <Button
-                label="Cancelar"
-                variant="secondary"
-                compact
-                onPress={() => setKeyModalOpen(false)}
-                style={styles.flexOne}
-              />
-              <Button
-                label="Guardar"
-                variant="primary"
-                compact
-                onPress={() => void handleSaveKey()}
-                style={styles.flexOne}
-              />
-            </View>
-          </Card>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -344,10 +393,43 @@ const styles = StyleSheet.create({
     ...typography.bodySm,
     color: colors.onSurfaceMuted,
   },
-  aiBottomRow: {
-    paddingTop: spacing.sm,
+  aiFieldBlock: {
+    gap: spacing.sm,
+  },
+  aiSectionDivider: {
+    paddingTop: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.outlineVariant,
+  },
+  aiFieldLabel: {
+    ...typography.labelMd,
+    color: colors.onSurface,
+  },
+  chipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs + 2,
+  },
+  providerChip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 4,
+    borderRadius: radii.full,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surface,
+  },
+  providerChipActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  providerChipText: {
+    ...typography.labelSm,
+    color: colors.onSurface,
+  },
+  providerChipTextActive: {
+    color: colors.onPrimary,
+  },
+  aiKeyHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -357,17 +439,93 @@ const styles = StyleSheet.create({
     ...typography.monoSm,
     color: colors.onSurfaceMuted,
   },
-  outlineSmallBtn: {
+  apiKeyInput: {
+    ...typography.monoMd,
+    color: colors.onSurface,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
+    paddingVertical: spacing.sm + 2,
+  },
+  aiHelperText: {
+    ...typography.bodySm,
+    color: colors.onSurfaceMuted,
+  },
+  modelList: {
+    gap: spacing.xs + 2,
+  },
+  modelOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceContainerLowest,
+    backgroundColor: colors.surface,
   },
-  outlineSmallBtnText: {
-    ...typography.labelSm,
+  modelOptionActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.surfaceContainerLow,
+  },
+  modelInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  modelLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  modelLabel: {
+    ...typography.bodyMd,
     color: colors.onSurface,
+  },
+  modelLabelActive: {
+    ...typography.titleMd,
+    color: colors.primary,
+  },
+  modelId: {
+    ...typography.monoSm,
+    color: colors.onSurfaceMuted,
+  },
+  effortRow: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+  },
+  effortOption: {
+    flex: 1,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    gap: 2,
+  },
+  effortOptionActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.surfaceContainerLow,
+  },
+  effortLabel: {
+    ...typography.labelMd,
+    color: colors.onSurface,
+  },
+  effortLabelActive: {
+    color: colors.primary,
+  },
+  effortDesc: {
+    ...typography.bodySm,
+    color: colors.onSurfaceMuted,
+    textAlign: 'center',
+    fontSize: 11,
+    lineHeight: 14,
   },
   prefStack: {
     flex: 1,

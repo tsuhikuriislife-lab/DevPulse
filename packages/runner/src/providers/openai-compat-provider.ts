@@ -156,6 +156,11 @@ export class OpenAiCompatibleProvider implements LlmProvider {
           : {}),
         ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
         ...(request.maxOutputTokens !== undefined ? { max_tokens: request.maxOutputTokens } : {}),
+        ...(request.reasoningEffort !== undefined
+          ? this.name === 'openrouter'
+            ? { reasoning: { effort: request.reasoningEffort } }
+            : { reasoning_effort: request.reasoningEffort }
+          : {}),
       }),
     });
 

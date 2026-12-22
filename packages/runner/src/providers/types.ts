@@ -1,4 +1,4 @@
-import type { LlmProviderName } from '@devpulse/shared';
+import type { LlmProviderName, ReasoningEffort } from '@devpulse/shared';
 
 export interface AgentToolDefinition {
   readonly name: string;
@@ -39,6 +39,7 @@ export interface LlmTurnRequest {
   readonly tools?: readonly AgentToolDefinition[];
   readonly temperature?: number;
   readonly maxOutputTokens?: number;
+  readonly reasoningEffort?: ReasoningEffort;
 }
 
 export interface LlmUsage {

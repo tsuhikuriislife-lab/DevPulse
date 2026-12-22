@@ -110,6 +110,8 @@ export const sessions = pgTable(
     prNumber: integer('pr_number'),
     prUrl: text('pr_url'),
     rollingSummary: text('rolling_summary'),
+    llmModel: text('llm_model'),
+    reasoningEffort: text('reasoning_effort'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

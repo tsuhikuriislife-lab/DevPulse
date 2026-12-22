@@ -1,6 +1,14 @@
 import {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_LLM_PROVIDER,
   PRESERVE_BRANCH_AFTER_MERGE,
+  ReasoningEffortSchema,
+  getDefaultEffortForModel,
+  getDefaultModelForProvider,
+  getLlmProviderOption,
   type InputMode,
+  type LlmProviderName,
+  type ReasoningEffort,
   type UserProfile,
 } from '@devpulse/shared';
 import {
@@ -21,8 +29,12 @@ import {
   clearStoredJwt,
   loadStoredApiUrl,
   loadStoredJwt,
+  loadStoredLlmEfforts,
+  loadStoredLlmModel,
   saveStoredApiUrl,
   saveStoredJwt,
+  saveStoredLlmEfforts,
+  saveStoredLlmModel,
 } from '../services/auth-storage';
 import { getDefaultApiBaseUrl, getGithubOAuthClientId } from '../services/config';
 import { startGithubOAuthFlow } from '../services/github-oauth';
@@ -50,12 +62,17 @@ export interface CreateSessionInput {
   readonly createBranch?: boolean;
   readonly prompt: string;
   readonly inputMode: InputMode;
+  readonly llmModel?: string;
+  readonly reasoningEffort?: ReasoningEffort;
 }
 
 export interface DevPulsePreferences {
   readonly pushNotifications: boolean;
   readonly preserveBranchesAfterMerge: true;
   readonly onDeviceVoice: boolean;
+  readonly llmProvider: LlmProviderName;
+  readonly llmModel: string;
+  readonly llmEffortsByModel: Readonly<Record<string, ReasoningEffort>>;
   readonly geminiKeyMasked: string;
   readonly llmKeyConfigured: boolean;
 }
@@ -72,7 +89,7 @@ export interface DevPulseStoreValue {
   getSession(id: string): DemoSession | undefined;
   updateApiBaseUrl(url: string): Promise<void>;
   checkApiHealth(overrideUrl?: string): Promise<ApiHealthResponse>;
-  signInWithGithub(): Promise<UserProfile>;
+  signInWithGithub(overrideUrl?: string): Promise<UserProfile>;
   signOutToDemo(): Promise<void>;
   refreshAll(): Promise<void>;
   syncRepositories(): Promise<void>;
@@ -81,6 +98,10 @@ export interface DevPulseStoreValue {
   loadSessionReviewData(sessionId: string): Promise<void>;
   loadPrComments(sessionId: string): Promise<void>;
   createSession(input: CreateSessionInput): Promise<DemoSession>;
+  updateSessionLlmConfig(
+    sessionId: string,
+    config: { readonly llmModel: string; readonly reasoningEffort: ReasoningEffort },
+  ): void;
   appendIteration(sessionId: string, content: string, inputMode: InputMode): Promise<void>;
   requestAgentFix(sessionId: string): Promise<void>;
   createPr(sessionId: string): Promise<number>;
@@ -88,6 +109,10 @@ export interface DevPulseStoreValue {
   closeSession(sessionId: string): Promise<void>;
   togglePushNotifications(next: boolean): Promise<void>;
   toggleOnDeviceVoice(next: boolean): void;
+  updateLlmProvider(provider: LlmProviderName): Promise<void>;
+  updateLlmModel(modelId: string): Promise<void>;
+  updateLlmEffort(modelId: string, effort: ReasoningEffort): Promise<void>;
+  updateLlmKey(rawKey: string, provider?: LlmProviderName): Promise<void>;
   updateGeminiKey(rawKey: string): Promise<void>;
 }
 
@@ -106,6 +131,9 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
     pushNotifications: true,
     preserveBranchesAfterMerge: PRESERVE_BRANCH_AFTER_MERGE,
     onDeviceVoice: true,
+    llmProvider: DEFAULT_LLM_PROVIDER,
+    llmModel: DEFAULT_GEMINI_MODEL,
+    llmEffortsByModel: {},
     geminiKeyMasked: 'AIzaSyD••••••9kL2',
     llmKeyConfigured: true,
   });
@@ -124,15 +152,23 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
 
   const syncProfileToPreferences = useCallback((profile: UserProfile) => {
     setUserProfile(profile);
-    setPreferences((prev) => ({
-      ...prev,
-      pushNotifications: profile.expoPushEnabled,
-      llmKeyConfigured: profile.llmKeyConfigured,
-      geminiKeyMasked:
-        profile.llmKeyConfigured && profile.llmKeyLastFour
-          ? `••••••••••••${profile.llmKeyLastFour}`
-          : 'Sin configurar',
-    }));
+    setPreferences((prev) => {
+      const providerOption = getLlmProviderOption(profile.llmProvider);
+      const validModel = providerOption.models.some((m) => m.id === prev.llmModel)
+        ? prev.llmModel
+        : providerOption.defaultModel;
+      return {
+        ...prev,
+        pushNotifications: profile.expoPushEnabled,
+        llmProvider: profile.llmProvider,
+        llmModel: validModel,
+        llmKeyConfigured: profile.llmKeyConfigured,
+        geminiKeyMasked:
+          profile.llmKeyConfigured && profile.llmKeyLastFour
+            ? `••••••••••••${profile.llmKeyLastFour}`
+            : 'Sin configurar',
+      };
+    });
   }, []);
 
   const hydrateFromApi = useCallback(
@@ -161,14 +197,32 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
     let active = true;
     void (async () => {
       try {
-        const [storedUrl, storedToken] = await Promise.all([
+        const [storedUrl, storedToken, storedModel, storedEffortsRaw] = await Promise.all([
           loadStoredApiUrl(),
           loadStoredJwt(),
+          loadStoredLlmModel(),
+          loadStoredLlmEfforts(),
         ]);
 
         const effectiveUrl = storedUrl ?? getDefaultApiBaseUrl();
         if (active && storedUrl) {
           setApiBaseUrl(storedUrl);
+        }
+        const validatedEfforts: Record<string, ReasoningEffort> = {};
+        for (const [modelId, rawEffort] of Object.entries(storedEffortsRaw)) {
+          const parsed = ReasoningEffortSchema.safeParse(rawEffort);
+          if (parsed.success) {
+            validatedEfforts[modelId] = parsed.data;
+          }
+        }
+        if (active && (storedModel || Object.keys(validatedEfforts).length > 0)) {
+          setPreferences((prev) => ({
+            ...prev,
+            ...(storedModel ? { llmModel: storedModel } : {}),
+            ...(Object.keys(validatedEfforts).length > 0
+              ? { llmEffortsByModel: validatedEfforts }
+              : {}),
+          }));
         }
 
         if (storedToken) {
@@ -257,15 +311,23 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
     [apiBaseUrl],
   );
 
-  const signInWithGithub = useCallback(async (): Promise<UserProfile> => {
+  const signInWithGithub = useCallback(async (overrideUrl?: string): Promise<UserProfile> => {
     setIsBusy(true);
     try {
+      const targetUrl = (overrideUrl ?? apiBaseUrl).trim().replace(/\/$/, '');
+      const clientForAuth = new DevPulseApiClient({
+        baseUrl: targetUrl,
+        getToken: () => tokenRef.current,
+      });
+
       const clientId = getGithubOAuthClientId();
-      const authRes = await startGithubOAuthFlow(clientId, apiBaseUrl);
+      const authRes = await startGithubOAuthFlow(clientId, targetUrl);
       if (!authRes) {
         throw new Error('Inicio de sesión con GitHub cancelado.');
       }
 
+      setApiBaseUrl(targetUrl);
+      await saveStoredApiUrl(targetUrl);
       await saveStoredJwt(authRes.token);
       tokenRef.current = authRes.token;
       setJwtToken(authRes.token);
@@ -274,23 +336,23 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
 
       // Sincroniza repositorios iniciales y registra Expo Push si está disponible
       const [syncRes, pushToken] = await Promise.all([
-        apiClient.syncRepos().catch(() => null),
+        clientForAuth.syncRepos().catch(() => null),
         registerForExpoPushToken().catch(() => null),
       ]);
 
       if (pushToken) {
-        await apiClient.updateSettings({ expoPushToken: pushToken }).catch(() => undefined);
+        await clientForAuth.updateSettings({ expoPushToken: pushToken }).catch(() => undefined);
       }
 
       if (syncRes) {
         setRepos(syncRes.repositories.map((repo) => mapApiRepoToUi(repo)));
       }
-      await hydrateFromApi(apiClient);
+      await hydrateFromApi(clientForAuth);
       return authRes.user;
     } finally {
       setIsBusy(false);
     }
-  }, [apiBaseUrl, apiClient, hydrateFromApi, syncProfileToPreferences]);
+  }, [apiBaseUrl, hydrateFromApi, syncProfileToPreferences]);
 
   const signOutToDemo = useCallback(async () => {
     await clearStoredJwt();
@@ -304,6 +366,9 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
       pushNotifications: true,
       preserveBranchesAfterMerge: PRESERVE_BRANCH_AFTER_MERGE,
       onDeviceVoice: true,
+      llmProvider: DEFAULT_LLM_PROVIDER,
+      llmModel: DEFAULT_GEMINI_MODEL,
+      llmEffortsByModel: {},
       geminiKeyMasked: 'AIzaSyD••••••9kL2',
       llmKeyConfigured: true,
     });
@@ -370,13 +435,21 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
         const merged: DemoSession = {
           ...mapped,
           files: existing?.files ?? mapped.files,
+          llmModel: existing?.llmModel ?? preferences.llmModel,
+          reasoningEffort:
+            existing?.reasoningEffort ??
+            preferences.llmEffortsByModel[existing?.llmModel ?? preferences.llmModel] ??
+            getDefaultEffortForModel(
+              preferences.llmProvider,
+              existing?.llmModel ?? preferences.llmModel,
+            ),
         };
         return prev.some((s) => s.id === sessionId)
           ? prev.map((s) => (s.id === sessionId ? merged : s))
           : [merged, ...prev];
       });
     },
-    [apiClient, mode],
+    [apiClient, mode, preferences.llmEffortsByModel, preferences.llmModel, preferences.llmProvider],
   );
 
   const loadSessionReviewData = useCallback(
@@ -389,11 +462,17 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
         apiClient.getSessionDiff(sessionId).catch(() => undefined),
       ]);
       const mapped = mapApiSessionDetailToUi(detail, diff);
-      setSessions((prev) =>
-        prev.some((s) => s.id === sessionId)
-          ? prev.map((s) => (s.id === sessionId ? mapped : s))
-          : [mapped, ...prev],
-      );
+      setSessions((prev) => {
+        const existing = prev.find((s) => s.id === sessionId);
+        const merged: DemoSession = {
+          ...mapped,
+          llmModel: existing?.llmModel,
+          reasoningEffort: existing?.reasoningEffort,
+        };
+        return prev.some((s) => s.id === sessionId)
+          ? prev.map((s) => (s.id === sessionId ? merged : s))
+          : [merged, ...prev];
+      });
     },
     [apiClient, mode],
   );
@@ -408,17 +487,29 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
         apiClient.listPrComments(sessionId).catch(() => ({ comments: [] })),
       ]);
       const mapped = mapApiSessionDetailToUi(detail, undefined, commentsRes.comments);
-      setSessions((prev) =>
-        prev.some((s) => s.id === sessionId)
-          ? prev.map((s) => (s.id === sessionId ? mapped : s))
-          : [mapped, ...prev],
-      );
+      setSessions((prev) => {
+        const existing = prev.find((s) => s.id === sessionId);
+        const merged: DemoSession = {
+          ...mapped,
+          llmModel: existing?.llmModel,
+          reasoningEffort: existing?.reasoningEffort,
+        };
+        return prev.some((s) => s.id === sessionId)
+          ? prev.map((s) => (s.id === sessionId ? merged : s))
+          : [merged, ...prev];
+      });
     },
     [apiClient, mode],
   );
 
   const createSession = useCallback(
     async (input: CreateSessionInput): Promise<DemoSession> => {
+      const selectedModel = input.llmModel ?? preferences.llmModel;
+      const selectedEffort =
+        input.reasoningEffort ??
+        preferences.llmEffortsByModel[selectedModel] ??
+        getDefaultEffortForModel(preferences.llmProvider, selectedModel);
+
       if (mode === 'api') {
         const repo = repos.find((r) => r.fullName === input.repositoryFullName);
         if (!repo) {
@@ -431,9 +522,15 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
           createBranch: input.createBranch ?? true,
           initialPrompt: input.prompt.trim(),
           inputMode: input.inputMode,
+          llmModel: selectedModel,
+          reasoningEffort: selectedEffort,
         });
         const detail = await apiClient.getSessionDetail(created.session.id);
-        const mapped = mapApiSessionDetailToUi(detail);
+        const mapped: DemoSession = {
+          ...mapApiSessionDetailToUi(detail),
+          llmModel: selectedModel,
+          reasoningEffort: selectedEffort,
+        };
         setSessions((prev) => [mapped, ...prev]);
         return mapped;
       }
@@ -455,6 +552,8 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
         commitShas: ['f2a9c10'],
         prNumber: null,
         runningWorkflow: 'devpulse-ci.yml',
+        llmModel: selectedModel,
+        reasoningEffort: selectedEffort,
         turns: [
           {
             id: `u-${Date.now()}`,
@@ -468,7 +567,27 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
       setSessions((prev) => [created, ...prev]);
       return created;
     },
-    [apiClient, mode, repos],
+    [apiClient, mode, preferences.llmEffortsByModel, preferences.llmModel, preferences.llmProvider, repos],
+  );
+
+  const updateSessionLlmConfig = useCallback(
+    (
+      sessionId: string,
+      config: { readonly llmModel: string; readonly reasoningEffort: ReasoningEffort },
+    ) => {
+      setSessions((prev) =>
+        prev.map((session) =>
+          session.id === sessionId
+            ? {
+                ...session,
+                llmModel: config.llmModel,
+                reasoningEffort: config.reasoningEffort,
+              }
+            : session,
+        ),
+      );
+    },
+    [],
   );
 
   const appendIteration = useCallback(
@@ -479,7 +598,18 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
       }
 
       if (mode === 'api') {
-        await apiClient.sendMessage(sessionId, { content: trimmed, inputMode });
+        const activeSession = sessions.find((s) => s.id === sessionId);
+        const llmModel = activeSession?.llmModel ?? preferences.llmModel;
+        const reasoningEffort =
+          activeSession?.reasoningEffort ??
+          preferences.llmEffortsByModel[llmModel] ??
+          getDefaultEffortForModel(preferences.llmProvider, llmModel);
+        await apiClient.sendMessage(sessionId, {
+          content: trimmed,
+          inputMode,
+          llmModel,
+          reasoningEffort,
+        });
         await refreshSessionDetail(sessionId);
         return;
       }
@@ -505,7 +635,15 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
         ),
       );
     },
-    [apiClient, mode, refreshSessionDetail],
+    [
+      apiClient,
+      mode,
+      preferences.llmEffortsByModel,
+      preferences.llmModel,
+      preferences.llmProvider,
+      refreshSessionDetail,
+      sessions,
+    ],
   );
 
   const requestAgentFix = useCallback(
@@ -597,7 +735,15 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
       );
       return nextPrNumber;
     },
-    [apiClient, mode, refreshSessionDetail],
+    [
+      apiClient,
+      mode,
+      preferences.llmEffortsByModel,
+      preferences.llmModel,
+      preferences.llmProvider,
+      refreshSessionDetail,
+      sessions,
+    ],
   );
 
   const mergePr = useCallback(
@@ -616,7 +762,15 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
         ),
       );
     },
-    [apiClient, mode, refreshSessionDetail],
+    [
+      apiClient,
+      mode,
+      preferences.llmEffortsByModel,
+      preferences.llmModel,
+      preferences.llmProvider,
+      refreshSessionDetail,
+      sessions,
+    ],
   );
 
   const closeSession = useCallback(
@@ -635,7 +789,15 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
         ),
       );
     },
-    [apiClient, mode, refreshSessionDetail],
+    [
+      apiClient,
+      mode,
+      preferences.llmEffortsByModel,
+      preferences.llmModel,
+      preferences.llmProvider,
+      refreshSessionDetail,
+      sessions,
+    ],
   );
 
   const togglePushNotifications = useCallback(
@@ -655,16 +817,68 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
     setPreferences((prev) => ({ ...prev, onDeviceVoice: next }));
   }, []);
 
-  const updateGeminiKey = useCallback(
-    async (rawKey: string) => {
+  const updateLlmProvider = useCallback(
+    async (provider: LlmProviderName) => {
+      const nextModel = getDefaultModelForProvider(provider);
+      setPreferences((prev) => ({
+        ...prev,
+        llmProvider: provider,
+        llmModel: nextModel,
+      }));
+      await saveStoredLlmModel(nextModel);
+
+      if (mode === 'api') {
+        const { user } = await apiClient.updateSettings({
+          llmProvider: provider,
+        });
+        syncProfileToPreferences(user);
+      }
+    },
+    [apiClient, mode, syncProfileToPreferences],
+  );
+
+  const updateLlmModel = useCallback(async (modelId: string) => {
+    const trimmed = modelId.trim();
+    if (trimmed.length === 0) {
+      return;
+    }
+    setPreferences((prev) => ({ ...prev, llmModel: trimmed }));
+    await saveStoredLlmModel(trimmed);
+  }, []);
+
+  const updateLlmEffort = useCallback(
+    async (modelId: string, effort: ReasoningEffort) => {
+      const trimmed = modelId.trim();
+      if (trimmed.length === 0) {
+        return;
+      }
+      const nextMap: Record<string, ReasoningEffort> = {
+        ...preferences.llmEffortsByModel,
+        [trimmed]: effort,
+      };
+      setPreferences((prev) => ({
+        ...prev,
+        llmEffortsByModel: {
+          ...prev.llmEffortsByModel,
+          [trimmed]: effort,
+        },
+      }));
+      await saveStoredLlmEfforts(nextMap);
+    },
+    [preferences.llmEffortsByModel],
+  );
+
+  const updateLlmKey = useCallback(
+    async (rawKey: string, provider?: LlmProviderName) => {
       const trimmed = rawKey.trim();
       if (trimmed.length < 8) {
         return;
       }
 
+      const targetProvider = provider ?? preferences.llmProvider;
       if (mode === 'api') {
         const { user } = await apiClient.updateSettings({
-          llmProvider: 'gemini',
+          llmProvider: targetProvider,
           llmApiKey: trimmed,
         });
         syncProfileToPreferences(user);
@@ -675,11 +889,19 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
       const suffix = trimmed.slice(-4);
       setPreferences((prev) => ({
         ...prev,
+        llmProvider: targetProvider,
         llmKeyConfigured: true,
         geminiKeyMasked: `${prefix}••••••${suffix}`,
       }));
     },
-    [apiClient, mode, syncProfileToPreferences],
+    [apiClient, mode, preferences.llmProvider, syncProfileToPreferences],
+  );
+
+  const updateGeminiKey = useCallback(
+    async (rawKey: string) => {
+      await updateLlmKey(rawKey, 'gemini');
+    },
+    [updateLlmKey],
   );
 
   const value = useMemo<DevPulseStoreValue>(
@@ -704,6 +926,7 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
       loadSessionReviewData,
       loadPrComments,
       createSession,
+      updateSessionLlmConfig,
       appendIteration,
       requestAgentFix,
       createPr,
@@ -711,6 +934,10 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
       closeSession,
       togglePushNotifications,
       toggleOnDeviceVoice,
+      updateLlmProvider,
+      updateLlmModel,
+      updateLlmEffort,
+      updateLlmKey,
       updateGeminiKey,
     }),
     [
@@ -734,6 +961,7 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
       loadSessionReviewData,
       loadPrComments,
       createSession,
+      updateSessionLlmConfig,
       appendIteration,
       requestAgentFix,
       createPr,
@@ -741,6 +969,10 @@ export function DevPulseStoreProvider({ children }: { readonly children: ReactNo
       closeSession,
       togglePushNotifications,
       toggleOnDeviceVoice,
+      updateLlmProvider,
+      updateLlmModel,
+      updateLlmEffort,
+      updateLlmKey,
       updateGeminiKey,
     ],
   );

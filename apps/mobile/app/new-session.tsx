@@ -1,4 +1,9 @@
-import { validateWorkBranchName, type InputMode } from '@devpulse/shared';
+import {
+  getDefaultEffortForModel,
+  validateWorkBranchName,
+  type InputMode,
+  type ReasoningEffort,
+} from '@devpulse/shared';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -17,6 +22,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Badge } from '../src/components/Badge';
 import { Button, IconButton } from '../src/components/Button';
 import { Card } from '../src/components/Card';
+import { ModelEffortSelector } from '../src/components/ModelEffortSelector';
 import { SwitchControl } from '../src/components/SwitchControl';
 import { useOnDeviceDictation } from '../src/services/speech';
 import { useDevPulseStore } from '../src/state/devpulse-store';
@@ -29,7 +35,7 @@ export default function NewSessionScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ repo?: string }>();
-  const { repos, createSession, loadRepoBranches } = useDevPulseStore();
+  const { repos, preferences, createSession, loadRepoBranches } = useDevPulseStore();
   const dictation = useOnDeviceDictation();
 
   const initialRepo =
@@ -40,6 +46,12 @@ export default function NewSessionScreen() {
   const [baseBranch, setBaseBranch] = useState('main');
   const [createNewBranch, setCreateNewBranch] = useState(true);
   const [workBranch, setWorkBranch] = useState('feat/filtro-fechas');
+  const [selectedModel, setSelectedModel] = useState(preferences.llmModel);
+  const [selectedEffort, setSelectedEffort] = useState<ReasoningEffort>(
+    () =>
+      preferences.llmEffortsByModel[preferences.llmModel] ??
+      getDefaultEffortForModel(preferences.llmProvider, preferences.llmModel),
+  );
   const [prompt, setPrompt] = useState(SAMPLE_VOICE_TRANSCRIPT);
   const [inputMode, setInputMode] = useState<InputMode>('voice');
   const [submitting, setSubmitting] = useState(false);
@@ -97,6 +109,8 @@ export default function NewSessionScreen() {
         createBranch: createNewBranch,
         prompt,
         inputMode,
+        llmModel: selectedModel,
+        reasoningEffort: selectedEffort,
       });
       router.replace({ pathname: '/session/[id]', params: { id: created.id } });
     } catch (error) {
@@ -234,6 +248,23 @@ export default function NewSessionScreen() {
                 </View>
               ) : null}
             </View>
+          </Card>
+
+          {/* Selector de modelo y esfuerzo para esta sesión */}
+          <Card>
+            <ModelEffortSelector
+              provider={preferences.llmProvider}
+              modelId={selectedModel}
+              effort={selectedEffort}
+              onChangeModel={(nextModel) => {
+                setSelectedModel(nextModel);
+                setSelectedEffort(
+                  preferences.llmEffortsByModel[nextModel] ??
+                    getDefaultEffortForModel(preferences.llmProvider, nextModel),
+                );
+              }}
+              onChangeEffort={setSelectedEffort}
+            />
           </Card>
 
           {/* Instrucción + dictado on-device */}

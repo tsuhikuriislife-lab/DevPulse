@@ -104,6 +104,8 @@ export async function registerSessionsRoutes(
       baseBranch: body.baseBranch,
       workBranch: branchCheck.normalized,
       status: hasInitialPrompt ? 'running' : 'active',
+      llmModel: body.llmModel ?? deps.env.defaultLlmModel,
+      reasoningEffort: body.reasoningEffort ?? null,
     });
 
     if (!hasInitialPrompt || !body.initialPrompt) {
@@ -127,7 +129,8 @@ export async function registerSessionsRoutes(
       runId: initialRun.id,
       messages: [initialMessage],
       llmProvider: user.llmProvider,
-      llmModel: deps.env.defaultLlmModel,
+      llmModel: session.llmModel ?? body.llmModel ?? deps.env.defaultLlmModel,
+      reasoningEffort: session.reasoningEffort ?? body.reasoningEffort ?? undefined,
       maxAgentSteps: deps.env.maxAgentSteps,
     });
 
@@ -216,17 +219,21 @@ export async function registerSessionsRoutes(
 
     const updatedSession = await deps.store.updateSession(userId, detail.session.id, {
       status: 'running',
+      ...(body.llmModel !== undefined ? { llmModel: body.llmModel } : {}),
+      ...(body.reasoningEffort !== undefined ? { reasoningEffort: body.reasoningEffort } : {}),
     });
 
+    const effectiveSession = updatedSession ?? detail.session;
     const lastRun = detail.runs.at(-1);
     const contextPackage = buildRunnerContextPackage({
-      session: updatedSession ?? detail.session,
+      session: effectiveSession,
       repository: detail.repository,
       runId: run.id,
       messages: [...detail.messages, message],
       lastRunChecks: lastRun?.checks ?? [],
       llmProvider: user.llmProvider,
-      llmModel: deps.env.defaultLlmModel,
+      llmModel: effectiveSession.llmModel ?? body.llmModel ?? deps.env.defaultLlmModel,
+      reasoningEffort: effectiveSession.reasoningEffort ?? body.reasoningEffort ?? undefined,
       maxAgentSteps: deps.env.maxAgentSteps,
     });
 

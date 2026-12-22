@@ -46,6 +46,7 @@ describe('GeminiProvider and LlmProvider factory', () => {
 
     const response = await provider.generateTurn({
       systemInstruction: 'Responde en español técnico.',
+      reasoningEffort: 'high',
       history: [{ kind: 'user', text: 'Corrige el filtro de fechas.' }],
       tools: [
         {
@@ -65,6 +66,7 @@ describe('GeminiProvider and LlmProvider factory', () => {
     expect(callArgs?.model).toBe(DEFAULT_GEMINI_MODEL);
     expect(callArgs?.store).toBe(false);
     expect(callArgs?.system_instruction).toBe('Responde en español técnico.');
+    expect(callArgs?.generation_config?.thinking_level).toBe('high');
 
     expect(response.text).toBe('Revisaré el archivo de pruebas primero.');
     expect(response.toolCalls).toEqual([

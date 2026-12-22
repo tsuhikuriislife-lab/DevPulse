@@ -4,6 +4,7 @@ import {
   type CheckResult,
   type LlmProviderName,
   type Message,
+  type ReasoningEffort,
   type Repository,
   type RunnerContextPackage,
   type Session,
@@ -20,6 +21,7 @@ export interface BuildContextPackageInput {
   readonly lastRunChecks?: readonly CheckResult[];
   readonly llmProvider: LlmProviderName;
   readonly llmModel?: string;
+  readonly reasoningEffort?: ReasoningEffort;
   readonly maxAgentSteps?: number;
   readonly recentTurnsLimit?: number;
 }
@@ -69,7 +71,10 @@ export function buildRunnerContextPackage(input: BuildContextPackageInput): Runn
     touchedFiles: uniqueFiles,
     lastFailedChecks: failedChecks,
     llmProvider: input.llmProvider,
-    llmModel: input.llmModel ?? DEFAULT_GEMINI_MODEL,
+    llmModel: input.llmModel ?? input.session.llmModel ?? DEFAULT_GEMINI_MODEL,
+    ...((input.reasoningEffort ?? input.session.reasoningEffort)
+      ? { reasoningEffort: input.reasoningEffort ?? input.session.reasoningEffort ?? undefined }
+      : {}),
     maxAgentSteps: input.maxAgentSteps ?? 15,
   });
 }

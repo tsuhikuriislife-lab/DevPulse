@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { validateWorkBranchName } from '../branch-policy.js';
-import { InputModeSchema, LlmProviderSchema, SessionFilterSchema } from '../enums.js';
+import {
+  InputModeSchema,
+  LlmProviderSchema,
+  ReasoningEffortSchema,
+  SessionFilterSchema,
+} from '../enums.js';
 
 export const GithubAuthRequestSchema = z.object({
   code: z.string().min(1, 'El código OAuth de GitHub es obligatorio.'),
@@ -31,6 +36,8 @@ export const CreateSessionRequestSchema = z
     createBranch: z.boolean().default(true),
     initialPrompt: z.string().trim().min(1).max(8000).optional(),
     inputMode: InputModeSchema.default('text'),
+    llmModel: z.string().trim().min(1).max(160).optional(),
+    reasoningEffort: ReasoningEffortSchema.optional(),
   })
   .superRefine((data, ctx) => {
     const check = validateWorkBranchName(data.workBranch, data.baseBranch);
@@ -47,6 +54,8 @@ export type CreateSessionRequest = z.infer<typeof CreateSessionRequestSchema>;
 export const CreateMessageRequestSchema = z.object({
   content: z.string().trim().min(1, 'La instrucción no puede estar vacía.').max(8000),
   inputMode: InputModeSchema.default('text'),
+  llmModel: z.string().trim().min(1).max(160).optional(),
+  reasoningEffort: ReasoningEffortSchema.optional(),
 });
 export type CreateMessageRequest = z.infer<typeof CreateMessageRequestSchema>;
 

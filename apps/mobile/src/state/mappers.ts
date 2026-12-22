@@ -73,6 +73,8 @@ export function mapApiSessionSummaryToUi(
     turns: existing?.turns ?? [],
     prComments: existing?.prComments ?? [],
     runningWorkflow: session.status === 'running' ? 'devpulse.yml' : undefined,
+    llmModel: session.llmModel ?? existing?.llmModel,
+    reasoningEffort: session.reasoningEffort ?? existing?.reasoningEffort,
   };
 }
 
@@ -166,5 +168,7 @@ export function mapApiSessionDetailToUi(
     turns,
     prComments: prComments ?? [],
     runningWorkflow: detail.session.status === 'running' ? 'devpulse.yml' : undefined,
+    llmModel: detail.session.llmModel ?? undefined,
+    reasoningEffort: detail.session.reasoningEffort ?? undefined,
   };
 }

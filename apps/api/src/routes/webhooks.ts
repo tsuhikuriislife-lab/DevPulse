@@ -80,7 +80,8 @@ export async function registerWebhookRoutes(
         messages: source.messages,
         lastRunChecks: source.lastRunChecks,
         llmProvider: source.user.llmProvider,
-        llmModel: deps.env.defaultLlmModel,
+        llmModel: source.session.llmModel ?? deps.env.defaultLlmModel,
+        reasoningEffort: source.session.reasoningEffort ?? undefined,
         maxAgentSteps: deps.env.maxAgentSteps,
       });
 

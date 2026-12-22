@@ -31,7 +31,10 @@ export default function ConnectBackendScreen() {
   const [testingHealth, setTestingHealth] = useState(false);
 
   const oauthConfigured = getGithubOAuthClientId().length > 0;
-  const redirectUri = useMemo(() => getGithubOAuthRedirectUri(apiBaseUrl), [apiBaseUrl]);
+  const redirectUri = useMemo(
+    () => getGithubOAuthRedirectUri(urlInput.trim().replace(/\/$/, '') || apiBaseUrl),
+    [apiBaseUrl, urlInput],
+  );
 
   const handleCopyRedirectUri = async () => {
     await Clipboard.setStringAsync(redirectUri);
@@ -63,8 +66,9 @@ export default function ConnectBackendScreen() {
 
   const handleGithubLogin = async () => {
     try {
-      await updateApiBaseUrl(urlInput);
-      const user = await signInWithGithub();
+      const normalizedUrl = urlInput.trim().replace(/\/$/, '');
+      await updateApiBaseUrl(normalizedUrl);
+      const user = await signInWithGithub(normalizedUrl);
       Alert.alert(
         'Conectado a GitHub',
         `Sesión iniciada como @${user.githubLogin}. Tus repositorios reales ya están sincronizados.`,

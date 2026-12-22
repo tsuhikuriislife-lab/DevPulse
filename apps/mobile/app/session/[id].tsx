@@ -1,4 +1,10 @@
-import type { SessionStatus } from '@devpulse/shared';
+import {
+  REASONING_EFFORT_OPTIONS,
+  getDefaultEffortForModel,
+  getLlmModelOption,
+  type ReasoningEffort,
+  type SessionStatus,
+} from '@devpulse/shared';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -7,6 +13,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -19,6 +26,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Badge, type BadgeVariant } from '../../src/components/Badge';
 import { Button, IconButton } from '../../src/components/Button';
 import { Card } from '../../src/components/Card';
+import { ModelEffortSelector } from '../../src/components/ModelEffortSelector';
 import { useOnDeviceDictation } from '../../src/services/speech';
 import { useDevPulseStore } from '../../src/state/devpulse-store';
 import { colors, radii, spacing, typography } from '../../src/theme/tokens';
@@ -46,23 +54,50 @@ export default function SessionContextScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { getSession, appendIteration, refreshSessionDetail } = useDevPulseStore();
+  const {
+    getSession,
+    preferences,
+    appendIteration,
+    refreshSessionDetail,
+    updateSessionLlmConfig,
+  } = useDevPulseStore();
   const dictation = useOnDeviceDictation();
   const sessionId = id ?? 'filtro-fechas';
   const session = getSession(sessionId) ?? getSession('filtro-fechas');
 
   const [draft, setDraft] = useState('');
   const [draftMode, setDraftMode] = useState<'text' | 'voice'>('text');
+  const [modelModalOpen, setModelModalOpen] = useState(false);
 
   useEffect(() => {
     void refreshSessionDetail(sessionId).catch(() => undefined);
   }, [refreshSessionDetail, sessionId]);
+
+  const isRunning = session?.status === 'running';
+  useEffect(() => {
+    if (!isRunning) {
+      return;
+    }
+    const intervalId = setInterval(() => {
+      void refreshSessionDetail(sessionId).catch(() => undefined);
+    }, 3500);
+    return () => clearInterval(intervalId);
+  }, [isRunning, refreshSessionDetail, sessionId]);
 
   if (!session) {
     return null;
   }
 
   const statusBadge = getBadgeForSession(session.status);
+  const activeModelId = session.llmModel ?? preferences.llmModel;
+  const activeModel = getLlmModelOption(preferences.llmProvider, activeModelId);
+  const activeEffort: ReasoningEffort =
+    session.reasoningEffort ??
+    preferences.llmEffortsByModel[activeModelId] ??
+    getDefaultEffortForModel(preferences.llmProvider, activeModelId);
+  const activeEffortLabel =
+    REASONING_EFFORT_OPTIONS.find((opt) => opt.id === activeEffort)?.label ?? 'Medio';
+  const effortSuffix = activeModel?.supportsEffort ? ` · ${activeEffortLabel}` : '';
 
   const handleSend = async () => {
     if (draft.trim().length === 0) {
@@ -256,6 +291,23 @@ export default function SessionContextScreen() {
           </Pressable>
         </ScrollView>
 
+        {/* Selector compacto de modelo y esfuerzo durante la sesión */}
+        <View style={styles.modelBar}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cambiar modelo y esfuerzo de la sesión"
+            onPress={() => setModelModalOpen(true)}
+            style={styles.modelChipBtn}
+          >
+            <MaterialIcons name="auto-awesome" size={14} color={colors.primary} />
+            <Text style={styles.modelChipText} numberOfLines={1}>
+              {activeModel?.label ?? activeModelId}
+              {effortSuffix}
+            </Text>
+            <MaterialIcons name="expand-more" size={16} color={colors.onSurfaceMuted} />
+          </Pressable>
+        </View>
+
         {/* Barra inferior fija de iteración */}
         <View
           style={[
@@ -291,6 +343,57 @@ export default function SessionContextScreen() {
           />
         </View>
       </KeyboardAvoidingView>
+
+      {/* Modal para cambiar modelo y esfuerzo durante la sesión */}
+      <Modal
+        visible={modelModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModelModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Card style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Modelo y esfuerzo de esta sesión</Text>
+              <IconButton
+                icon="close"
+                accessibilityLabel="Cerrar"
+                size={32}
+                onPress={() => setModelModalOpen(false)}
+              />
+            </View>
+            <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
+              <ModelEffortSelector
+                provider={preferences.llmProvider}
+                modelId={activeModelId}
+                effort={activeEffort}
+                compact
+                onChangeModel={(nextModel) => {
+                  const nextEffort =
+                    preferences.llmEffortsByModel[nextModel] ??
+                    getDefaultEffortForModel(preferences.llmProvider, nextModel);
+                  updateSessionLlmConfig(session.id, {
+                    llmModel: nextModel,
+                    reasoningEffort: nextEffort,
+                  });
+                }}
+                onChangeEffort={(nextEffort) => {
+                  updateSessionLlmConfig(session.id, {
+                    llmModel: activeModelId,
+                    reasoningEffort: nextEffort,
+                  });
+                }}
+              />
+            </ScrollView>
+            <Button
+              label="Listo"
+              variant="primary"
+              compact
+              onPress={() => setModelModalOpen(false)}
+            />
+          </Card>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -497,5 +600,55 @@ const styles = StyleSheet.create({
     borderRadius: radii.full,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+  },
+  modelBar: {
+    backgroundColor: colors.surfaceContainerLowest,
+    borderTopWidth: 1,
+    borderTopColor: colors.outlineVariant,
+    paddingHorizontal: spacing.pageX,
+    paddingTop: spacing.xs + 2,
+    paddingBottom: 2,
+    flexDirection: 'row',
+  },
+  modelChipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.full,
+    backgroundColor: colors.surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    maxWidth: '100%',
+  },
+  modelChipText: {
+    ...typography.labelSm,
+    color: colors.onSurface,
+    flexShrink: 1,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(26, 28, 28, 0.45)',
+    justifyContent: 'center',
+    padding: spacing.pageX,
+  },
+  modalCard: {
+    gap: spacing.md,
+    maxHeight: '82%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  modalTitle: {
+    ...typography.titleMd,
+    color: colors.onSurface,
+    flex: 1,
+  },
+  modalScroll: {
+    maxHeight: 420,
   },
 });

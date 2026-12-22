@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
@@ -16,10 +17,11 @@ async function runMigrationsIfPresent(db: ReturnType<typeof createDatabaseConnec
     path.resolve(process.cwd(), 'apps/api/drizzle'),
   ];
   const migrationsFolder = candidates.find((dir) => fs.existsSync(path.join(dir, 'meta', '_journal.json')));
-  if (!migrationsFolder) {
-    return;
+  if (migrationsFolder) {
+    await migrate(db, { migrationsFolder });
   }
-  await migrate(db, { migrationsFolder });
+  await db.execute(sql`ALTER TABLE sessions ADD COLUMN IF NOT EXISTS llm_model text`);
+  await db.execute(sql`ALTER TABLE sessions ADD COLUMN IF NOT EXISTS reasoning_effort text`);
 }
 
 async function getFastifyApp(): Promise<FastifyInstance> {

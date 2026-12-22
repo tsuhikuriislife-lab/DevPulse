@@ -210,6 +210,8 @@ export class InMemoryDataStore implements DataStore {
       prNumber: null,
       prUrl: null,
       rollingSummary: null,
+      llmModel: input.llmModel ?? null,
+      reasoningEffort: input.reasoningEffort ?? null,
       createdAt: now,
       updatedAt: now,
     };
@@ -271,6 +273,9 @@ export class InMemoryDataStore implements DataStore {
       prUrl: patch.prUrl !== undefined ? patch.prUrl : existing.prUrl,
       rollingSummary:
         patch.rollingSummary !== undefined ? patch.rollingSummary : existing.rollingSummary,
+      llmModel: patch.llmModel !== undefined ? patch.llmModel : existing.llmModel,
+      reasoningEffort:
+        patch.reasoningEffort !== undefined ? patch.reasoningEffort : existing.reasoningEffort,
       updatedAt: new Date().toISOString(),
     };
     this.sessionsMap.set(sessionId, updated);

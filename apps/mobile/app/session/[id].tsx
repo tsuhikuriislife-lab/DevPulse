@@ -1,0 +1,501 @@
+import type { SessionStatus } from '@devpulse/shared';
+import { MaterialIcons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Badge, type BadgeVariant } from '../../src/components/Badge';
+import { Button, IconButton } from '../../src/components/Button';
+import { Card } from '../../src/components/Card';
+import { useOnDeviceDictation } from '../../src/services/speech';
+import { useDevPulseStore } from '../../src/state/devpulse-store';
+import { colors, radii, spacing, typography } from '../../src/theme/tokens';
+
+function getBadgeForSession(status: SessionStatus): { label: string; variant: BadgeVariant } {
+  switch (status) {
+    case 'running':
+      return { label: 'En curso', variant: 'status' };
+    case 'ready_for_review':
+      return { label: 'Revisar', variant: 'warning' };
+    case 'needs_fix':
+      return { label: 'Error', variant: 'error' };
+    case 'pr_open':
+      return { label: 'PR abierto', variant: 'success' };
+    case 'merged':
+      return { label: 'Mergeado', variant: 'success' };
+    case 'closed':
+      return { label: 'Cerrada', variant: 'neutral' };
+    case 'active':
+      return { label: 'Activa', variant: 'neutral' };
+  }
+}
+
+export default function SessionContextScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { getSession, appendIteration, refreshSessionDetail } = useDevPulseStore();
+  const dictation = useOnDeviceDictation();
+  const sessionId = id ?? 'filtro-fechas';
+  const session = getSession(sessionId) ?? getSession('filtro-fechas');
+
+  const [draft, setDraft] = useState('');
+  const [draftMode, setDraftMode] = useState<'text' | 'voice'>('text');
+
+  useEffect(() => {
+    void refreshSessionDetail(sessionId).catch(() => undefined);
+  }, [refreshSessionDetail, sessionId]);
+
+  if (!session) {
+    return null;
+  }
+
+  const statusBadge = getBadgeForSession(session.status);
+
+  const handleSend = async () => {
+    if (draft.trim().length === 0) {
+      return;
+    }
+    const textToSend = draft;
+    const modeToSend = draftMode;
+    setDraft('');
+    setDraftMode('text');
+    try {
+      await appendIteration(session.id, textToSend, modeToSend);
+    } catch (error) {
+      setDraft(textToSend);
+      Alert.alert(
+        'No se pudo enviar la iteración',
+        error instanceof Error ? error.message : 'Error al enviar el mensaje.',
+      );
+    }
+  };
+
+  const handleVoiceShortcut = () => {
+    if (dictation.isListening) {
+      dictation.stopDictation();
+      return;
+    }
+    void dictation.startDictation(
+      (transcript) => {
+        setDraftMode('voice');
+        setDraft(transcript);
+      },
+      'Asegura que el validador devuelva código 400 si falta alguno de los parámetros.',
+    );
+  };
+
+  const handleCopyContext = async () => {
+    const promptWithContext = [
+      `Repositorio: ${session.repositoryFullName}`,
+      `Rama: ${session.baseBranch} → ${session.workBranch}`,
+      `Resumen: ${session.consolidatedSummary}`,
+      ...session.turns.slice(-4).map((t) => `[${t.kind}] ${t.content}`),
+    ].join('\n');
+    await Clipboard.setStringAsync(promptWithContext);
+    Alert.alert('Copiado al portapapeles', 'Prompt con contexto de la sesión copiado.');
+  };
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      {/* Cabecera fija contextual */}
+      <View style={styles.header}>
+        <View style={styles.headerTopRow}>
+          <View style={styles.headerLeft}>
+            <IconButton
+              icon="arrow-back"
+              accessibilityLabel="Volver"
+              size={34}
+              onPress={() => router.back()}
+            />
+            <View style={styles.headerTitles}>
+              <Text style={styles.sessionTitle} numberOfLines={1}>
+                {session.title}
+              </Text>
+              <Text style={styles.repoSlug} numberOfLines={1}>
+                {session.repositoryFullName}
+              </Text>
+            </View>
+          </View>
+          <Button
+            label={session.prNumber ? `Ver PR #${session.prNumber}` : 'Revisar cambios'}
+            compact
+            variant="primary"
+            onPress={() => {
+              if (session.prNumber) {
+                router.push({ pathname: '/pr/[id]', params: { id: session.id } });
+              } else {
+                router.push({ pathname: '/review/[id]', params: { id: session.id } });
+              }
+            }}
+          />
+        </View>
+
+        <View style={styles.headerBottomRow}>
+          <View style={styles.branchRow}>
+            <MaterialIcons name="call-split" size={14} color={colors.onSurfaceMuted} />
+            <Text style={styles.branchFlow} numberOfLines={1}>
+              {session.baseBranch} → {session.workBranch}
+            </Text>
+          </View>
+          <Badge label={statusBadge.label} variant={statusBadge.variant} />
+        </View>
+      </View>
+
+      <KeyboardAvoidingView
+        style={styles.flexOne}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {/* Hilo conversacional persistente */}
+        <ScrollView contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled">
+          {session.turns.map((turn) => {
+            if (turn.kind === 'user') {
+              return (
+                <View key={turn.id} style={styles.userTurn}>
+                  <Badge
+                    label={turn.inputMode === 'voice' ? 'Voz' : 'Texto'}
+                    variant="neutral"
+                    icon={turn.inputMode === 'voice' ? 'mic' : undefined}
+                  />
+                  <View style={styles.userBubble}>
+                    <Text style={styles.userBubbleText}>{turn.content}</Text>
+                  </View>
+                </View>
+              );
+            }
+
+            return (
+              <Card key={turn.id} style={styles.agentCard}>
+                <View style={styles.agentHeader}>
+                  <View style={styles.agentTitleRow}>
+                    <MaterialIcons name="smart-toy" size={18} color={colors.primary} />
+                    <Text style={styles.agentTitle}>Agente DevPulse</Text>
+                  </View>
+                  {turn.commitSha ? (
+                    <View style={styles.shaPill}>
+                      <Text style={styles.shaText}>{turn.commitSha}</Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                <Text style={styles.agentSummary}>{turn.content}</Text>
+
+                <View style={styles.metricsWrap}>
+                  {turn.additions !== undefined && turn.deletions !== undefined ? (
+                    <View style={styles.metricChip}>
+                      <Text style={styles.metricMono}>
+                        +{turn.additions} / -{turn.deletions}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {turn.filesChangedCount !== undefined ? (
+                    <View style={styles.metricChip}>
+                      <Text style={styles.metricLabel}>
+                        {turn.filesChangedCount} archivos
+                      </Text>
+                    </View>
+                  ) : null}
+                  {turn.testSummary ? (
+                    <Badge
+                      label={turn.testSummary}
+                      variant={turn.testFailed ? 'error' : 'success'}
+                    />
+                  ) : null}
+                </View>
+
+                <View style={styles.agentFooter}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() =>
+                      router.push({ pathname: '/review/[id]', params: { id: session.id } })
+                    }
+                    style={styles.reviewLink}
+                  >
+                    <Text style={styles.reviewLinkText}>Ver diff y errores</Text>
+                    <MaterialIcons name="arrow-forward" size={16} color={colors.secondary} />
+                  </Pressable>
+                </View>
+              </Card>
+            );
+          })}
+
+          {session.status === 'running' ? (
+            <View style={styles.runningBanner}>
+              <ActivityIndicator size="small" color={colors.onSecondaryContainer} />
+              <View style={styles.runningTextCol}>
+                <Text style={styles.runningTitle}>
+                  Analizando y corriendo tests en GitHub Actions...
+                </Text>
+                <Text style={styles.runningMeta}>
+                  workflow: {session.runningWorkflow ?? 'devpulse-ci.yml'}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
+          {/* Acción de respaldo manual (regla #10 de CLAUDE.md) */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void handleCopyContext()}
+            style={styles.copyContextBtn}
+          >
+            <MaterialIcons name="content-copy" size={15} color={colors.onSurfaceMuted} />
+            <Text style={styles.copyContextText}>Copiar prompt con contexto</Text>
+          </Pressable>
+        </ScrollView>
+
+        {/* Barra inferior fija de iteración */}
+        <View
+          style={[
+            styles.inputBar,
+            { paddingBottom: Math.max(insets.bottom, spacing.sm) },
+          ]}
+        >
+          <TextInput
+            value={draft}
+            onChangeText={(next) => {
+              setDraft(next);
+              setDraftMode('text');
+            }}
+            placeholder="Escribe una iteración..."
+            placeholderTextColor={colors.outline}
+            style={styles.chatInput}
+            returnKeyType="send"
+            onSubmitEditing={() => void handleSend()}
+          />
+          <IconButton
+            icon="mic"
+            accessibilityLabel="Dictar en el dispositivo"
+            tone="primaryTint"
+            size={40}
+            onPress={handleVoiceShortcut}
+          />
+          <IconButton
+            icon="send"
+            accessibilityLabel="Enviar"
+            tone="primary"
+            size={40}
+            onPress={() => void handleSend()}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.surface,
+  },
+  flexOne: {
+    flex: 1,
+  },
+  header: {
+    backgroundColor: colors.surfaceContainerLowest,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.outlineVariant,
+    paddingHorizontal: spacing.pageX,
+    paddingVertical: spacing.md,
+    gap: spacing.sm,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flex: 1,
+  },
+  headerTitles: {
+    flex: 1,
+  },
+  sessionTitle: {
+    ...typography.titleMd,
+    color: colors.onSurface,
+  },
+  repoSlug: {
+    ...typography.monoSm,
+    color: colors.onSurfaceMuted,
+  },
+  headerBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingTop: 2,
+  },
+  branchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    flex: 1,
+  },
+  branchFlow: {
+    ...typography.monoSm,
+    color: colors.onSurfaceMuted,
+    flexShrink: 1,
+  },
+  thread: {
+    padding: spacing.pageX,
+    gap: spacing.lg,
+    paddingBottom: spacing.xl,
+  },
+  userTurn: {
+    alignItems: 'flex-end',
+    gap: spacing.xs,
+  },
+  userBubble: {
+    maxWidth: '88%',
+    backgroundColor: colors.inverseSurface,
+    borderRadius: radii.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  userBubbleText: {
+    ...typography.bodyMd,
+    color: colors.inverseOnSurface,
+  },
+  agentCard: {
+    gap: spacing.md,
+  },
+  agentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  agentTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  agentTitle: {
+    ...typography.titleMd,
+    color: colors.onSurface,
+  },
+  shaPill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.sm,
+    backgroundColor: colors.surfaceContainer,
+  },
+  shaText: {
+    ...typography.monoSm,
+    color: colors.onSurface,
+  },
+  agentSummary: {
+    ...typography.bodySm,
+    color: colors.onSurface,
+  },
+  metricsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  metricChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.sm,
+    backgroundColor: colors.surfaceContainerLow,
+  },
+  metricMono: {
+    ...typography.monoSm,
+    color: colors.onSurface,
+  },
+  metricLabel: {
+    ...typography.labelSm,
+    color: colors.onSurfaceMuted,
+  },
+  agentFooter: {
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.outlineVariant,
+    alignItems: 'flex-end',
+  },
+  reviewLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  reviewLinkText: {
+    ...typography.labelMd,
+    color: colors.secondary,
+  },
+  runningBanner: {
+    backgroundColor: colors.secondaryContainer,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  runningTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  runningTitle: {
+    ...typography.labelMd,
+    color: colors.onSecondaryContainer,
+  },
+  runningMeta: {
+    ...typography.monoSm,
+    color: colors.onSecondaryContainer,
+  },
+  copyContextBtn: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radii.full,
+    backgroundColor: colors.surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+  },
+  copyContextText: {
+    ...typography.labelSm,
+    color: colors.onSurfaceMuted,
+  },
+  inputBar: {
+    backgroundColor: colors.surfaceContainerLowest,
+    borderTopWidth: 1,
+    borderTopColor: colors.outlineVariant,
+    paddingHorizontal: spacing.pageX,
+    paddingTop: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  chatInput: {
+    ...typography.bodySm,
+    color: colors.onSurface,
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    borderRadius: radii.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+});

@@ -1,0 +1,38 @@
+# Plantilla mínima de DevPulse para copiar en:
+#   .github/workflows/devpulse.yml
+# dentro de cada repositorio donde quieras ejecutar sesiones de DevPulse.
+#
+# Reemplaza `<OWNER>/DevPulse` por la ruta real de tu repositorio DevPulse en GitHub
+# y configura en Settings -> Secrets and variables -> Actions:
+#   - GEMINI_API_KEY (capa gratuita de Google AI Studio)
+#   - DEVPULSE_WEBHOOK_HMAC_SECRET (mismo secreto configurado en apps/api)
+
+name: DevPulse Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      session_id:
+        description: UUID de sesión DevPulse
+        required: true
+        type: string
+      run_id:
+        description: UUID de ejecución DevPulse
+        required: true
+        type: string
+      callback_url:
+        description: URL del callback firmado HMAC
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  devpulse:
+    uses: <OWNER>/DevPulse/.github/workflows/agent-runner.yml@main
+    with:
+      session_id: ${{ inputs.session_id }}
+      run_id: ${{ inputs.run_id }}
+      callback_url: ${{ inputs.callback_url }}
+    secrets: inherit

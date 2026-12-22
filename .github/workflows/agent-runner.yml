@@ -1,0 +1,118 @@
+name: DevPulse Reusable Agent Runner
+
+on:
+  workflow_call:
+    inputs:
+      session_id:
+        description: UUID de la sesión activa en DevPulse
+        required: true
+        type: string
+      run_id:
+        description: UUID de la ejecución (Run) en DevPulse
+        required: true
+        type: string
+      callback_url:
+        description: URL pública del callback HMAC (POST /webhooks/github-actions)
+        required: true
+        type: string
+      api_url:
+        description: URL base pública del backend DevPulse (por defecto derivada de callback_url)
+        required: false
+        type: string
+        default: ''
+      runner_repository:
+        description: Repositorio donde vive @devpulse/runner (owner/repo)
+        required: false
+        type: string
+        default: tsuhikuriislife-lab/DevPulse
+      runner_ref:
+        description: Rama o tag de @devpulse/runner a usar
+        required: false
+        type: string
+        default: main
+    secrets:
+      GEMINI_API_KEY:
+        description: Clave gratuita de Google AI Studio (Gemini API)
+        required: false
+      LLM_API_KEY:
+        description: Clave BYOK alternativa (OpenRouter, Groq u OpenAI)
+        required: false
+      DEVPULSE_WEBHOOK_HMAC_SECRET:
+        description: Secreto HMAC-SHA256 compartido con el backend de DevPulse
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  run-agent:
+    name: Ejecutar agente DevPulse en rama dedicada
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Verificar que no se ejecuta sobre rama principal protegida
+        env:
+          CURRENT_REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$CURRENT_REF_NAME" = "main" ] || [ "$CURRENT_REF_NAME" = "master" ]; then
+            echo "::error::DevPulse bloquea ejecuciones directas sobre $CURRENT_REF_NAME. Usa una rama de trabajo dedicada."
+            exit 1
+          fi
+
+      - name: Checkout del repositorio objetivo en su rama de trabajo
+        uses: actions/checkout@v4
+        with:
+          path: target-repo
+          fetch-depth: 0
+
+      - name: Checkout del motor DevPulse Runner
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.runner_repository }}
+          ref: ${{ inputs.runner_ref }}
+          path: .devpulse-runner
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar y compilar @devpulse/shared y @devpulse/runner
+        working-directory: .devpulse-runner
+        run: |
+          npm ci --workspace=@devpulse/shared --workspace=@devpulse/runner --include-workspace-root
+          npm --workspace=@devpulse/shared run build
+          npm --workspace=@devpulse/runner run build
+
+      - name: Instalar dependencias del repositorio objetivo (si es Node.js)
+        working-directory: target-repo
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          elif [ -f package.json ]; then
+            npm install
+          fi
+
+      - name: Ejecutar agente DevPulse y enviar callback HMAC
+        env:
+          DEVPULSE_SESSION_ID: ${{ inputs.session_id }}
+          DEVPULSE_RUN_ID: ${{ inputs.run_id }}
+          DEVPULSE_CALLBACK_URL: ${{ inputs.callback_url }}
+          DEVPULSE_API_URL: ${{ inputs.api_url }}
+          DEVPULSE_WEBHOOK_HMAC_SECRET: ${{ secrets.DEVPULSE_WEBHOOK_HMAC_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          RUNNER_TIMEOUT_MS: '600000'
+        run: |
+          API_BASE="$DEVPULSE_API_URL"
+          if [ -z "$API_BASE" ]; then
+            API_BASE="${DEVPULSE_CALLBACK_URL%/webhooks/github-actions}"
+          fi
+          node "$GITHUB_WORKSPACE/.devpulse-runner/packages/runner/dist/cli.js" \
+            --fetch-context \
+            --session-id "$DEVPULSE_SESSION_ID" \
+            --run-id "$DEVPULSE_RUN_ID" \
+            --api-url "$API_BASE" \
+            --callback-url "$DEVPULSE_CALLBACK_URL" \
+            --repo-dir "$GITHUB_WORKSPACE/target-repo"

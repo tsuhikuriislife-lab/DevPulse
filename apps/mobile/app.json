@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "DevPulse",
+    "slug": "devpulse",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "devpulse",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F9F9F9",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.devpulse.app"
+    },
+    "android": {
+      "package": "com.devpulse.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#95002A"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "DevPulse usa el micrófono para dictar instrucciones con transcripción local en el dispositivo.",
+          "speechRecognitionPermission": "DevPulse transcribe tu voz localmente en el dispositivo sin enviar audio a servidores."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

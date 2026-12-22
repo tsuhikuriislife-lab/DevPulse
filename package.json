@@ -1,0 +1,28 @@
+{
+  "name": "devpulse-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DevPulse — Cliente móvil para dirigir sesiones persistentes de agentes de programación sobre GitHub",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build:shared": "npm --workspace=@devpulse/shared run build",
+    "build": "npm run build:shared && npm --workspace=@devpulse/api run build && npm --workspace=@devpulse/runner run build",
+    "typecheck": "npm run build:shared && npm --workspace=@devpulse/shared run typecheck && npm --workspace=@devpulse/api run typecheck && npm --workspace=@devpulse/runner run typecheck && npm --workspace=@devpulse/mobile run typecheck",
+    "test": "npm run build:shared && npm --workspace=@devpulse/shared run test && npm --workspace=@devpulse/api run test && npm --workspace=@devpulse/runner run test && npm --workspace=@devpulse/mobile run test",
+    "dev:api": "npm --workspace=@devpulse/api run dev",
+    "dev:mobile": "npm --workspace=@devpulse/mobile run start",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

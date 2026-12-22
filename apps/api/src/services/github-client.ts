@@ -293,12 +293,24 @@ export class OctokitGithubClient implements GithubClient {
     });
 
     const ref = `refs/heads/${check.normalized}`;
-    await octokit.git.createRef({
-      owner,
-      repo,
-      ref,
-      sha: baseRef.object.sha,
-    });
+    try {
+      await octokit.git.createRef({
+        owner,
+        repo,
+        ref,
+        sha: baseRef.object.sha,
+      });
+    } catch (error) {
+      const status =
+        typeof error === 'object' && error !== null && 'status' in error
+          ? Number((error as { status?: unknown }).status)
+          : NaN;
+      const message = error instanceof Error ? error.message : String(error);
+      if (status === 422 || /reference already exists/i.test(message)) {
+        throw new Error(`BRANCH_ALREADY_EXISTS:${check.normalized}`, { cause: error });
+      }
+      throw error;
+    }
 
     return { ref, sha: baseRef.object.sha };
   }

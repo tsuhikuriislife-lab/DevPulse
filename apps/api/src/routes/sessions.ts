@@ -87,14 +87,25 @@ export async function registerSessionsRoutes(
     );
 
     if (body.createBranch) {
-      await deps.githubClient.createBranch(
-        githubAccessToken,
-        repo.owner,
-        repo.name,
-        body.baseBranch,
-        branchCheck.normalized,
-        repo.defaultBranch,
-      );
+      try {
+        await deps.githubClient.createBranch(
+          githubAccessToken,
+          repo.owner,
+          repo.name,
+          body.baseBranch,
+          branchCheck.normalized,
+          repo.defaultBranch,
+        );
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith('BRANCH_ALREADY_EXISTS:')) {
+          throw new HttpError(
+            409,
+            'branch_already_exists',
+            `La rama "${branchCheck.normalized}" ya existe en ${repo.owner}/${repo.name}. Elige otro nombre o desactiva "Crear nueva rama" para reutilizar la existente.`,
+          );
+        }
+        throw error;
+      }
     }
 
     const hasInitialPrompt = Boolean(body.initialPrompt && body.initialPrompt.trim().length > 0);

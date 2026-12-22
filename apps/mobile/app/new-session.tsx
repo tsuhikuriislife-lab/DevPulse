@@ -31,6 +31,10 @@ import { colors, radii, spacing, typography } from '../src/theme/tokens';
 const SAMPLE_VOICE_TRANSCRIPT =
   'Agrega un filtro por rango de fechas en el listado de reportes y valida que la fecha final sea mayor a la inicial.';
 
+function buildDefaultWorkBranch(): string {
+  return `feat/sesion-${Math.random().toString(36).slice(2, 6)}`;
+}
+
 export default function NewSessionScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -45,15 +49,15 @@ export default function NewSessionScreen() {
   const [repoPickerOpen, setRepoPickerOpen] = useState(false);
   const [baseBranch, setBaseBranch] = useState('main');
   const [createNewBranch, setCreateNewBranch] = useState(true);
-  const [workBranch, setWorkBranch] = useState('feat/filtro-fechas');
+  const [workBranch, setWorkBranch] = useState(() => buildDefaultWorkBranch());
   const [selectedModel, setSelectedModel] = useState(preferences.llmModel);
   const [selectedEffort, setSelectedEffort] = useState<ReasoningEffort>(
     () =>
       preferences.llmEffortsByModel[preferences.llmModel] ??
       getDefaultEffortForModel(preferences.llmProvider, preferences.llmModel),
   );
-  const [prompt, setPrompt] = useState(SAMPLE_VOICE_TRANSCRIPT);
-  const [inputMode, setInputMode] = useState<InputMode>('voice');
+  const [prompt, setPrompt] = useState('');
+  const [inputMode, setInputMode] = useState<InputMode>('text');
   const [submitting, setSubmitting] = useState(false);
 
   const activeRepo = useMemo(
@@ -74,8 +78,11 @@ export default function NewSessionScreen() {
     () => validateWorkBranchName(workBranch, baseBranch),
     [workBranch, baseBranch],
   );
+  const branchAlreadyExists =
+    createNewBranch && Boolean(activeRepo?.branches.includes(workBranch.trim()));
 
-  const canSubmit = branchValidation.valid && prompt.trim().length > 0 && !submitting;
+  const canSubmit =
+    branchValidation.valid && !branchAlreadyExists && prompt.trim().length > 0 && !submitting;
 
   const handleToggleBaseBranch = () => {
     const branches = activeRepo?.branches ?? ['main'];
@@ -238,13 +245,20 @@ export default function NewSessionScreen() {
                 autoCorrect={false}
                 style={[
                   styles.monoInput,
-                  !branchValidation.valid ? styles.inputError : null,
+                  !branchValidation.valid || branchAlreadyExists ? styles.inputError : null,
                 ]}
               />
               {!branchValidation.valid ? (
                 <View style={styles.errorBanner}>
                   <MaterialIcons name="shield" size={15} color={colors.onErrorContainer} />
                   <Text style={styles.errorBannerText}>{branchValidation.reason}</Text>
+                </View>
+              ) : branchAlreadyExists ? (
+                <View style={styles.errorBanner}>
+                  <MaterialIcons name="info-outline" size={15} color={colors.onErrorContainer} />
+                  <Text style={styles.errorBannerText}>
+                    Esta rama ya existe en el repositorio. Cambia el nombre o desactiva "Crear nueva rama" para reutilizarla.
+                  </Text>
                 </View>
               ) : null}
             </View>

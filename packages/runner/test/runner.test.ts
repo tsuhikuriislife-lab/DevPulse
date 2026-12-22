@@ -1,14 +1,23 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { DEFAULT_GEMINI_MODEL } from '@devpulse/shared';
 import { describe, expect, it, vi } from 'vitest';
 import {
   GeminiProvider,
   createLlmProvider,
   parseRunnerArgs,
+  runAgentSession,
   validateRunnerContext,
   type GeminiCreateInteractionParams,
   type GeminiCreateInteractionParamsStreaming,
   type GeminiInteractionResponse,
   type GeminiInteractionsClient,
+  type LlmConversationItem,
+  type LlmProvider,
+  type LlmTurnRequest,
+  type LlmTurnResponse,
 } from '../src/index.js';
 import type { Interactions } from '@google/genai';
 
@@ -271,5 +280,91 @@ describe('runner CLI helpers', () => {
     });
 
     expect(() => validateRunnerContext(protectedJson)).toThrow();
+  });
+
+  it('groups parallel tool_call items before tool_result items to preserve thought_signature', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'devpulse-parallel-tools-'));
+    try {
+      fs.writeFileSync(path.join(tmpDir, 'a.txt'), 'alpha');
+      fs.writeFileSync(path.join(tmpDir, 'b.txt'), 'beta');
+      fs.writeFileSync(path.join(tmpDir, 'c.txt'), 'gamma');
+      execFileSync('git', ['init', '--initial-branch=main'], { cwd: tmpDir });
+      execFileSync('git', ['add', '-A'], { cwd: tmpDir });
+      execFileSync(
+        'git',
+        ['-c', 'user.name=Test', '-c', 'user.email=test@local', 'commit', '-m', 'init'],
+        { cwd: tmpDir },
+      );
+      execFileSync('git', ['checkout', '-b', 'feat/parallel'], { cwd: tmpDir });
+
+      const observedHistories: Array<readonly LlmConversationItem[]> = [];
+      let turn = 0;
+      const provider: LlmProvider = {
+        name: 'gemini',
+        defaultModel: DEFAULT_GEMINI_MODEL,
+        async generateTurn(request: LlmTurnRequest): Promise<LlmTurnResponse> {
+          observedHistories.push(request.history);
+          turn += 1;
+          if (turn === 1) {
+            return {
+              provider: 'gemini',
+              model: DEFAULT_GEMINI_MODEL,
+              text: '',
+              thoughtItems: [{ kind: 'thought', signature: 'sig_parallel_1' }],
+              toolCalls: [
+                { id: 'c1', name: 'read_file', arguments: { path: 'a.txt' } },
+                { id: 'c2', name: 'read_file', arguments: { path: 'b.txt' } },
+                { id: 'c3', name: 'read_file', arguments: { path: 'c.txt' } },
+              ],
+            };
+          }
+          return {
+            provider: 'gemini',
+            model: DEFAULT_GEMINI_MODEL,
+            text: JSON.stringify({
+              summary: 'Leí los tres archivos.',
+              rollingSummary: 'Archivos inspeccionados.',
+              commitMessage: 'chore: no-op',
+            }),
+            toolCalls: [],
+          };
+        },
+      };
+
+      await runAgentSession({
+        workspaceRoot: tmpDir,
+        provider,
+        push: false,
+        logger: () => undefined,
+        context: {
+          sessionId: validUuid,
+          runId: validUuid,
+          repositoryFullName: 'mateo/test-repo',
+          baseBranch: 'main',
+          workBranch: 'feat/parallel',
+          objective: 'Lee a.txt, b.txt y c.txt',
+          rollingSummary: null,
+          recentMessages: [],
+          touchedFiles: [],
+          lastFailedChecks: [],
+          llmProvider: 'gemini',
+          maxAgentSteps: 4,
+        },
+      });
+
+      const secondTurnKinds = (observedHistories[1] ?? []).map((item) => item.kind);
+      expect(secondTurnKinds).toEqual([
+        'user',
+        'thought',
+        'tool_call',
+        'tool_call',
+        'tool_call',
+        'tool_result',
+        'tool_result',
+        'tool_result',
+      ]);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

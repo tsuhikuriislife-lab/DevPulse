@@ -313,9 +313,14 @@ export async function runAgentSession(
         break;
       }
 
+      // Agrupa todos los `tool_call` del turno antes de sus `tool_result`
+      // para preservar la firma `thought_signature` en llamadas paralelas (Gemini)
+      // y el mensaje assistant único (proveedores OpenAI-compatibles).
       for (const toolCall of response.toolCalls) {
         history.push({ kind: 'tool_call', call: toolCall });
+      }
 
+      for (const toolCall of response.toolCalls) {
         const toolStartMs = Date.now();
         let serializedResult: string;
         let toolError: string | null = null;

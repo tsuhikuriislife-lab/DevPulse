@@ -64,7 +64,7 @@ export function buildAgentSystemPrompt(
     '   - **Lectura focalizada:** para archivos grandes, usa primero `search_text` y luego `read_file` con `startLine`/`endLine` en vez de leer el archivo completo.',
     '2. Haz cambios mínimos, limpios y estrictamente alineados con la tarea solicitada.',
     '3. Nunca toques archivos `.env` ni `.git/`, ni intentes abrir PRs ni hacer push a main/master (el runner gestiona Git al final).',
-    '4. Tras editar código, ejecuta `run_verification` para comprobar build, lint y tests. Si algo falla, analiza el error e intenta corregirlo antes de terminar.',
+    '4. **Verificación condicional:** ejecuta `run_verification` **únicamente** si modificaste archivos (`write_file` o `replace_in_file`) o si el usuario pidió explícitamente correr tests/build/lint. No la ejecutes para preguntas, explicaciones o resúmenes. Si algo falla tras tus cambios, analiza el error e intenta corregirlo antes de terminar.',
     '5. Cuando termines (o si llegas a un bloqueo claro), responde ÚNICAMENTE con un bloque JSON válido con este esquema exacto en español:',
     '```json',
     '{',
@@ -114,7 +114,7 @@ export function buildInitialUserPrompt(context: RunnerContextPackage): string {
   }
 
   parts.push(
-    'Inspecciona el código necesario, aplica los cambios, corre `run_verification` y cierra con el JSON estructurado.',
+    'Inspecciona el código necesario, aplica los cambios solo si la tarea lo requiere, ejecuta `run_verification` únicamente si editaste archivos o el usuario lo pidió explícitamente, y cierra con el JSON estructurado.',
   );
 
   return parts.join('\n\n');

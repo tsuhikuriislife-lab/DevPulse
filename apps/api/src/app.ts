@@ -83,6 +83,15 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     });
   });
 
+  app.get('/', async () => ({
+    service: 'devpulse-api' as const,
+    status: 'ok' as const,
+    health: '/health',
+    defaultLlmProvider: env.defaultLlmProvider,
+    defaultLlmModel: env.defaultLlmModel,
+    preserveBranchesPolicy: PRESERVE_BRANCH_AFTER_MERGE,
+  }));
+
   app.get('/health', async () => ({
     status: 'ok' as const,
     service: 'devpulse-api' as const,

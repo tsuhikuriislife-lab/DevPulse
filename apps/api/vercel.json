@@ -3,6 +3,11 @@
   "installCommand": "cd ../.. && npm install --include=dev --workspace=@devpulse/shared --workspace=@devpulse/api --include-workspace-root",
   "buildCommand": "cd ../.. && npm run build:shared && npm --workspace=@devpulse/api run build",
   "outputDirectory": "public",
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "drizzle/**"
+    }
+  },
   "rewrites": [
     {
       "source": "/(.*)",

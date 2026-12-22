@@ -125,6 +125,15 @@ function extractTextFromSteps(interaction: GeminiInteractionResponse): string {
   return chunks.join('');
 }
 
+function isTransientGeminiError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /\b(429|500|503|504)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|try again later/i.test(
+    message,
+  );
+}
+
+const GEMINI_RETRY_DELAYS_MS = [1500, 3500] as const;
+
 export class GeminiProvider implements LlmProvider {
   readonly name = 'gemini' as const;
   readonly defaultModel: string;
@@ -175,7 +184,23 @@ export class GeminiProvider implements LlmProvider {
         : {}),
     };
 
-    const response = await this.client.interactions.create(params);
+    let response: GeminiInteractionResponse | undefined;
+    for (let attempt = 0; attempt <= GEMINI_RETRY_DELAYS_MS.length; attempt += 1) {
+      try {
+        response = await this.client.interactions.create(params);
+        break;
+      } catch (error) {
+        const delayMs = GEMINI_RETRY_DELAYS_MS[attempt];
+        if (delayMs === undefined || !isTransientGeminiError(error)) {
+          throw error;
+        }
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+
+    if (!response) {
+      throw new Error('No se obtuvo respuesta de Gemini tras los reintentos.');
+    }
 
     const thoughtItems = extractThoughtItems(response.steps);
     return {

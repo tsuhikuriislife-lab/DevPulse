@@ -18,6 +18,10 @@ describe('GeminiProvider and LlmProvider factory', () => {
       output_text: 'Revisaré el archivo de pruebas primero.',
       steps: [
         {
+          type: 'thought',
+          signature: 'sig_abc123',
+        },
+        {
           type: 'function_call',
           id: 'call_1',
           name: 'read_file',
@@ -77,6 +81,24 @@ describe('GeminiProvider and LlmProvider factory', () => {
       },
     ]);
     expect(response.usage?.totalTokens).toBe(165);
+    expect(response.thoughtItems).toEqual([{ kind: 'thought', signature: 'sig_abc123' }]);
+
+    await provider.generateTurn({
+      history: [
+        { kind: 'user', text: 'Corrige el filtro de fechas.' },
+        ...(response.thoughtItems ?? []),
+        { kind: 'tool_call', call: response.toolCalls[0]! },
+        { kind: 'tool_result', callId: 'call_1', name: 'read_file', result: '{}' },
+      ],
+    });
+
+    const secondCallInput = mockCreate.mock.calls[1]?.[0]?.input;
+    expect(secondCallInput).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'thought', signature: 'sig_abc123' }),
+        expect.objectContaining({ type: 'function_call', id: 'call_1', name: 'read_file' }),
+      ]),
+    );
   });
 
   it('rejects empty API keys and unsupported providers cleanly', () => {

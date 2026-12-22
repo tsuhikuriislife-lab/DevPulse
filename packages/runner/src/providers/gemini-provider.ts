@@ -4,6 +4,7 @@ import type {
   AgentToolCall,
   LlmConversationItem,
   LlmProvider,
+  LlmThoughtItem,
   LlmTurnRequest,
   LlmTurnResponse,
 } from './types.js';
@@ -36,6 +37,14 @@ function toInteractionSteps(history: readonly LlmConversationItem[]): Interactio
           type: 'user_input',
           content: [{ type: 'text', text: item.text }],
         };
+      case 'thought':
+        return {
+          type: 'thought',
+          ...(item.signature !== undefined ? { signature: item.signature } : {}),
+          ...(item.summary !== undefined
+            ? { summary: item.summary as Interactions.ThoughtStep['summary'] }
+            : {}),
+        };
       case 'assistant':
         return {
           type: 'model_output',
@@ -57,6 +66,26 @@ function toInteractionSteps(history: readonly LlmConversationItem[]): Interactio
         };
     }
   });
+}
+
+function extractThoughtItems(
+  steps: readonly Interactions.Step[] | undefined,
+): LlmThoughtItem[] {
+  if (!steps) {
+    return [];
+  }
+
+  const thoughts: LlmThoughtItem[] = [];
+  for (const step of steps) {
+    if (step.type === 'thought') {
+      thoughts.push({
+        kind: 'thought',
+        ...(step.signature !== undefined ? { signature: step.signature } : {}),
+        ...(step.summary !== undefined ? { summary: step.summary } : {}),
+      });
+    }
+  }
+  return thoughts;
 }
 
 function extractToolCalls(steps: readonly Interactions.Step[] | undefined): AgentToolCall[] {
@@ -148,11 +177,13 @@ export class GeminiProvider implements LlmProvider {
 
     const response = await this.client.interactions.create(params);
 
+    const thoughtItems = extractThoughtItems(response.steps);
     return {
       provider: this.name,
       model,
       text: extractTextFromSteps(response),
       toolCalls: extractToolCalls(response.steps),
+      ...(thoughtItems.length > 0 ? { thoughtItems } : {}),
       usage: response.usage
         ? {
             inputTokens: response.usage.total_input_tokens,

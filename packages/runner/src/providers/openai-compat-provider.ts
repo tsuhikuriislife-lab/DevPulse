@@ -60,6 +60,9 @@ function toOpenAiMessages(
       case 'user':
         messages.push({ role: 'user', content: item.text });
         break;
+      case 'thought':
+        // Los pasos thought/signature de Gemini no aplican a Chat Completions.
+        break;
       case 'assistant':
         messages.push({ role: 'assistant', content: item.text });
         break;

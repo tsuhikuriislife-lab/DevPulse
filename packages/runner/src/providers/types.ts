@@ -12,11 +12,18 @@ export interface AgentToolCall {
   readonly arguments: Record<string, unknown>;
 }
 
+export interface LlmThoughtItem {
+  readonly kind: 'thought';
+  readonly signature?: string;
+  readonly summary?: readonly unknown[];
+}
+
 export type LlmConversationItem =
   | {
       readonly kind: 'user';
       readonly text: string;
     }
+  | LlmThoughtItem
   | {
       readonly kind: 'assistant';
       readonly text: string;
@@ -53,6 +60,8 @@ export interface LlmTurnResponse {
   readonly model: string;
   readonly text: string;
   readonly toolCalls: readonly AgentToolCall[];
+  /** Pasos `thought` con `signature` (requeridos por Gemini al reenviar `function_call` con `store: false`). */
+  readonly thoughtItems?: readonly LlmThoughtItem[];
   readonly usage?: LlmUsage;
 }
 

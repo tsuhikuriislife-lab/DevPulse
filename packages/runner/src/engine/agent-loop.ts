@@ -120,6 +120,12 @@ export async function runAgentSession(
         temperature: 0.2,
       });
 
+      if (response.thoughtItems && response.thoughtItems.length > 0) {
+        for (const thought of response.thoughtItems) {
+          history.push(thought);
+        }
+      }
+
       if (response.text.trim().length > 0) {
         lastAssistantText = response.text;
         history.push({ kind: 'assistant', text: response.text });
